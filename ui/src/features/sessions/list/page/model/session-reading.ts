@@ -20,7 +20,7 @@ function isSession(value: unknown): value is Session {
     (item.appWarnings === undefined || Number.isInteger(item.appWarnings)) &&
     [item.serverUrl, item.remoteUrl].every(url => url === undefined || /^http:\/\/(127\.0\.0\.1|localhost):\d+(\/|$)/.test(url)) &&
     (item.commit === undefined || (typeof item.commit === 'object' && item.commit !== null && Object.values(item.commit).every(value => typeof value === 'string'))) &&
-    validArtifact(item.artifact) && (item.screen === undefined || item.screen === 'interactive') &&
+    validArtifact(item.artifact) && (item.screen === undefined || ['interactive', 'preview'].includes(item.screen)) &&
     (item.emulator === undefined || typeof item.emulator === 'boolean');
 }
 

@@ -84,7 +84,7 @@ test('um pico de atraso curto não recomeça nada', async () => {
   const taken = one.now(); one.send(taken, true); one.tick(1000); one.send(taken + 10, false); one.send(one.now(), false); one.tick(2000); one.send(one.now(), false);
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(one.served.length, 1);
-  assert.equal(one.kinds('h264').length, 4);
+  assert.equal(one.kinds('video').length, 4);
   stream.stop();
 });
 

@@ -41,7 +41,7 @@ async function describeProfile({ platform, androidUser }, device) {
 async function tunnelNote(plan, device) {
   const lan = reachesMacOverLan({ ...plan.selection, install: plan.install }, device) ? await plan.deviceHost() : null;
   if (lan?.kind !== 'none' || lan.inconclusive) return '';
-  return ` ${lan.iface ? 'A VPN deste computador coloca a rede local no túnel dela' : 'Este computador não está numa rede local'}: o app vai pelo túnel do automatizador, que o Runner abre no iPhone.`;
+  return ` ${lan.iface ? 'A VPN deste computador coloca a rede local no túnel dela' : 'Este computador não está numa rede local'}: o app vai pelo túnel do automatizador, que só abre com Agente pode tocar e digitar ligado.`;
 }
 
 export async function checkDevice(plan) {

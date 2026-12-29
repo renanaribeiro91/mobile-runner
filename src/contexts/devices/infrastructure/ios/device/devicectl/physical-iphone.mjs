@@ -22,7 +22,7 @@ export async function physicalIosTargets({ strict = false, ctl = devicectl } = {
   return devices.filter(device => device.hardwareProperties?.platform === 'iOS' && device.hardwareProperties?.reality === 'physical' &&
     device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier))
     .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
-      state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true }));
+      state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true, ios: iosOf(device) }));
 }
 
 /** The hardware UDID of a physical iPhone, which usbmuxd knows it by (CoreDevice names it with its own identifier). */
@@ -38,8 +38,11 @@ export async function physicalHardware(device) {
   const found = entry?.hardwareProperties;
   requireCondition(found, 'DEVICE_UNREACHABLE');
   if (!found.udid) throw new RunnerError('IOS_DEVICE_NOT_TRUSTED');
-  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry), reachable: iphoneReachable(entry), ios: Number.parseInt(entry.deviceProperties?.osVersionNumber, 10) || 0 };
+  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry), reachable: iphoneReachable(entry), ios: iosOf(entry) };
 }
+
+/** The major version of an iPhone's iOS, 0 when devicectl does not say it. */
+const iosOf = (/** @type {any} */ device) => Number.parseInt(device.deviceProperties?.osVersionNumber, 10) || 0;
 
 export async function physicalAppProcess(device, appId, ctl = devicectl) {
   const id = coreDeviceId(device);

@@ -42,6 +42,25 @@ export function announcement({ services, host, address, port, seconds = HOST_SEC
   return Buffer.concat([head, ...records]);
 }
 
+/** One question for each service of the local network; whoever has it may answer straight to the asker. @param {string[]} services such as `_airplay` */
+export const question = services => Buffer.concat([Buffer.from([0, 0, 0, 0, 0, services.length, 0, 0, 0, 0, 0, 0]), ...services.flatMap(service => [local(service, '_tcp'), Buffer.from([0, POINTER, 0x80, 1])])]);
+
+/** Every record of an answer: whose it is, for how long (0 is a goodbye) and its data. @param {Buffer} packet @returns {{ parts: string[], type: number, seconds: number, data: Buffer }[]} */
+export function recordsIn(packet) {
+  const records = [];
+  try {
+    let at = 12;
+    for (let left = packet.readUInt16BE(4); left > 0; left--) at = readName(packet, at).end + 4;
+    for (let left = packet.readUInt16BE(6) + packet.readUInt16BE(8) + packet.readUInt16BE(10); left > 0; left--) {
+      const { parts, end } = readName(packet, at);
+      const next = end + 10 + packet.readUInt16BE(end + 8);
+      records.push({ parts, type: packet.readUInt16BE(end), seconds: packet.readUInt32BE(end + 4), data: packet.subarray(end + 10, next) });
+      at = next;
+    }
+  } catch { /* cut or foreign packet: what was read before still counts */ }
+  return records;
+}
+
 /** The names a question asks for; none when the packet is not a question. @param {Buffer} packet @returns {string[]} */
 export function askedIn(packet) {
   const names = [];

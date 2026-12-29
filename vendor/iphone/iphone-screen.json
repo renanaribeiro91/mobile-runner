@@ -1,0 +1,16 @@
+{
+  "source": "https://github.com/jkcoxson/idevice",
+  "commit": "b907d7887b8c71290970c94972ece1dc1d1bbe6a",
+  "license": "MIT",
+  "build": "rust 1.98.1 (static.rust-lang.org), em source/: MACOSX_DEPLOYMENT_TARGET=12.0 RUSTFLAGS=--remap-path-prefix=$HOME=/build cargo build --release --locked --target aarch64-apple-darwin (e x86_64-apple-darwin); depois strip e codesign -s -",
+  "programs": {
+    "arm64": {
+      "file": "iphone-screen-arm64",
+      "sha256": "f641dce5ea02f51c5979d94963c6d89a20d5dda1a317afb18e3f0dea6aa113d2"
+    },
+    "x64": {
+      "file": "iphone-screen-x64",
+      "sha256": "b387c1879710dbd317523270762b6e2e97b404d3209b9cfcb721c977d1427363"
+    }
+  }
+}

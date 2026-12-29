@@ -8,9 +8,11 @@ export function IphoneSteps() {
     <p>No iPhone, abra <b>{devicePaths.iphoneDeveloperMode}</b>, ligue e reinicie o aparelho.</p>
     <h4>3. Pronto para usar</h4>
     <dl>
-      <dt>Com cabo</dt>
+      <dt>iOS 27 ou mais novo</dt>
+      <dd>A tela aparece direto, com cabo ou no mesmo Wi-Fi do Mac.</dd>
+      <dt>iOS 26 ou mais antigo, com cabo</dt>
       <dd>A tela aparece direto.</dd>
-      <dt>Sem cabo</dt>
+      <dt>iOS 26 ou mais antigo, sem cabo</dt>
       <dd>No mesmo Wi-Fi do Mac e com esta página aberta, faça como numa TV: no iPhone, abra a <b>Central de Controle</b>, toque em <b>Espelhar Tela</b> e escolha <b>Mobile Runner</b>. A tela entra aqui sozinha, sem instalar nada.</dd>
     </dl>
   </>;

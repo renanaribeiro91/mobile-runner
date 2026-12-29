@@ -27,6 +27,9 @@ files:
   - "!node_modules/typescript/**/*.d.ts"
   - "!**/*.map"
 mac:
+  # The iPhone's program is checked by its SHA-256 before it is opened: signing it again would change it.
+  signIgnore:
+    - /vendor/iphone/iphone-screen-
   target:
     - target: dmg
       arch: [arm64, x64]

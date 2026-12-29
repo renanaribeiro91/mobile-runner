@@ -63,13 +63,13 @@ No Live Reload, o app dentro do aparelho busca as telas num servidor que roda no
 <!--mac-->
 | Simulador do iPhone | O simulador roda dentro do computador e usa o endereço local `127.0.0.1` | Não |
 | iPhone de verdade | O endereço do computador na rede local: IPv4 ou, quando a VPN toma essa rota, IPv6 da mesma conexão. O Runner confere qual chega e usa esse | Sim, da rede local |
-| iPhone de verdade, quando a rede local não chega ao computador ou o app não apareceu por ela | O túnel do automatizador: o app chama o `127.0.0.1` do próprio iPhone e o Runner entrega o pedido por uma conexão que o computador abriu, por cabo ou Wi-Fi. A troca é sozinha, mesmo no meio da sessão, e o app continua nele até o fim | Não |
+| iPhone de verdade, quando a rede local não chega ao computador ou o app não apareceu por ela | Com **Agente pode tocar e digitar** ligado, o túnel do automatizador: o app chama o `127.0.0.1` do próprio iPhone e o Runner entrega o pedido por uma conexão que o computador abriu, por cabo ou Wi-Fi. A troca é sozinha, mesmo no meio da sessão, e o app continua nele até o fim | Não |
 <!--/mac-->
 
 No Android, o aparelho chama o endereço `127.0.0.1` dele mesmo, e o `adb` entrega o pedido ao computador. O `127.0.0.1` é um endereço seguro para o app, o que libera recursos que só funcionam assim, como a criptografia do navegador (WebCrypto). VPN, Wi-Fi e firewall não entram no caminho, com ou sem VPN corporativa.
 
 <!--mac-->
-No iPhone de verdade o app usa a rede local, sem abrir nada no aparelho. O iPhone e o computador precisam estar na mesma rede. Se nenhum endereço dela chega ao computador, porque a VPN tomou as duas rotas ou a rede separa os aparelhos, o Runner usa a última saída: abre o automatizador e leva os pedidos por dentro dele. Na primeira vez ele é compilado e leva alguns minutos. O endereço da rede local não é um endereço seguro para o app; se o app exige um, como para usar a criptografia do navegador, o Runner percebe e abre o app empacotado sozinho, sem recarga ao vivo.
+No iPhone de verdade o app usa a rede local, sem abrir nada no aparelho. O iPhone e o computador precisam estar na mesma rede. Se nenhum endereço dela chega ao computador, porque a VPN tomou as duas rotas ou a rede separa os aparelhos, a última saída é o automatizador, que leva os pedidos por dentro dele. Ele só abre com **Agente pode tocar e digitar** ligado; com a chave desligada, o log diz isso, e ligá-la basta para o Runner tentar de novo. Na primeira vez ele é compilado e leva alguns minutos. O endereço da rede local não é um endereço seguro para o app; se o app exige um, como para usar a criptografia do navegador, o Runner percebe e abre o app empacotado sozinho, sem recarga ao vivo.
 <!--/mac-->
 
 Quando o caminho é a rede local, o Runner escolhe uma destas opções, nesta ordem.

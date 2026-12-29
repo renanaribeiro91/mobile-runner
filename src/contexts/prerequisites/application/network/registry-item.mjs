@@ -25,7 +25,7 @@ export function registryNetworkItem({ pings, vpn, authority = null }) {
     return item('warn', message, action);
   }
   const auth = pings.find(ping => ping.result.code === 'REGISTRY_AUTH_MISSING');
-  if (auth) return item('warn', `${host(auth)} respondeu, mas exige autenticação.`, 'Informe o token em Ajustes e verifique de novo.');
+  if (auth) return { ...item('warn', `${host(auth)} respondeu, mas exige autenticação.`, 'Informe o token em Ajustes e verifique de novo.'), code: 'REGISTRY_AUTH_MISSING' };
   const unavailable = pings.find(ping => ping.result.code === 'PROBE_UNAVAILABLE' || ping.result.code === 'PREFLIGHT_CANCELLED');
   if (unavailable) return item('warn', `Não foi possível verificar ${host(unavailable)}.`, 'O npm não abriu para fazer a conferência. Verifique de novo; se repetir, confira a linha do Node.');
   const hosts = [...new Set(pings.map(host))];

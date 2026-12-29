@@ -1,0 +1,18 @@
+[package]
+name = "iphone-screen"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+idevice = { git = "https://github.com/jkcoxson/idevice", rev = "b907d7887b8c71290970c94972ece1dc1d1bbe6a", default-features = false, features = ["ring", "tcp", "rsd", "xpc", "core_device", "display_stream", "cryptexd", "tss", "mobile_image_mounter"] }
+plist = "1"
+tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util", "io-std", "sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

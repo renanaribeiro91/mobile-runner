@@ -22,11 +22,14 @@ test('doctor informa uma única verificação de credencial sem expor o token', 
     assert.equal(checks[0].status, config ? 'ok' : 'warn');
     if (!config) {
       assert.equal(checks[0].code, undefined);
+      assert.equal(checks[0].optional, undefined, 'endereço privado sem token pede atenção');
       assert.match(checks[0].action, /informe o token/);
       assert.doesNotMatch(`${checks[0].message} ${checks[0].action}`, /npm|registro/i);
     }
   }
   await writeFile(npmrc, '');
+  const open = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', command], { env: { ...env, npm_config_registry: 'https://registry.npmjs.org/' }, timeout: 60000 });
+  assert.equal(JSON.parse(open.stdout)[0].optional, true, 'quem só baixa do npm público não deve token nenhum');
   const vault = "import('./src/contexts/prerequisites/application/checks/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost({ secretBridge: { get: async (scope, key) => scope === 'registry/default' && key === 'TOKEN' ? 'SENTINEL_TOKEN' : undefined } })).filter(x => x.id === 'registry'))))";
   const saved = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', vault], { env, timeout: 60000 });
   assert(!saved.stdout.includes('SENTINEL_TOKEN'));

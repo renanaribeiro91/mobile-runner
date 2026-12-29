@@ -17,7 +17,9 @@ function helper() {
   return { child, frames, stream };
 }
 
-test('o cabo mostra, e sem ele as fotos do próprio iPhone', () => {
+test('a tela do próprio iPhone vem primeiro, com cabo ou sem; sem ela o cabo mostra, e no Wi-Fi o Espelhar Tela', () => {
+  assert.equal(iphoneView({ connection: 'usb', direct: true }), 'direct');
+  assert.equal(iphoneView({ connection: 'wifi', direct: true }), 'direct');
   assert.equal(iphoneView({ connection: 'usb' }), 'cable');
   assert.equal(iphoneView({ connection: 'wifi' }), 'wifi');
   assert.equal(iphoneView({}), 'wifi');
@@ -71,6 +73,18 @@ test('a tela da sessão segue o cabo: some, diz por quê e volta sozinha; no Wi-
   watch.stop();
   assert.equal(opened[2].stopped, true);
   assert.ok(!frames.some(frame => frame.kind === 'end'));
+});
+
+test('na sessão, a tela do próprio iPhone que deixa de abrir dá lugar à do cabo sozinha', async () => {
+  let direct = true;
+  const opened = [];
+  const open = kind => emit => { opened.push({ kind, emit }); return { stop() {} }; };
+  const watch = watchIphone({ look: async () => ({ name: 'iPhone', connection: 'usb', direct }), direct: open('própria'), cable: (name, emit) => open('cabo')(emit), wifi: () => assert.fail(), emit() {}, wait: turn });
+  await until(() => opened.length === 1);
+  direct = false; opened[0].emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
+  await until(() => opened.length === 2);
+  watch.stop();
+  assert.deepEqual(opened.map(item => item.kind), ['própria', 'cabo']);
 });
 
 test('a imagem que cai na sessão volta em meio segundo sem alarme; a causa só aparece quando se repete', async () => {

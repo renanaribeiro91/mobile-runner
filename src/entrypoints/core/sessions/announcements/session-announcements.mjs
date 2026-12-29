@@ -18,7 +18,7 @@ export function createSessionAnnouncer(core, { sessionOf }) {
     else if (payload?.state) battery.forget(payload.id);
     core.disk.estimates.clear();
     if (payload?.state === 'STOPPED') void core.disk.cleanAutomatically();
-    if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void core.control.releasePrepared(payload.id)?.catch(() => {}); core.iphoneAgent.sessionWda.delete(payload.id); core.iphoneAgent.tunnels.delete(payload.id); core.control.engaged.delete(payload.id); core.control.agentChoice.delete(payload.id); core.adapters.mirrors.delete(payload.id); core.logs.origins.delete(payload.id); }
+    if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void core.control.releasePrepared(payload.id)?.catch(() => {}); core.iphoneAgent.sessionWda.delete(payload.id); core.iphoneAgent.tunnels.delete(payload.id); core.control.engaged.delete(payload.id); core.control.agentChoice.delete(payload.id); core.control.hand.forget(payload.id); core.adapters.mirrors.delete(payload.id); core.logs.origins.delete(payload.id); }
     if (payload?.state && !isRunning(payload)) { core.screens.wantedScreens.delete(payload.id); core.screens.stopScreen(payload.id); void core.control.controls.drop(payload.id); void core.inspection.inspector.close(payload.id).catch(() => {}); core.inspection.watchedPages.get(payload.id)?.(); core.inspection.watchedPages.delete(payload.id); }
     core.window.emit('session.changed', payload);
   };

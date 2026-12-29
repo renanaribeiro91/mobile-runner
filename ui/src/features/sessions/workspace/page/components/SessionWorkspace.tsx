@@ -38,7 +38,8 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
   const terminal = terminalStates.has(session.state);
   const liveState = session.liveReload?.state;
   const needs = running ? appDependence(session) : '';
-  const hasDevice = Boolean(session.screen && running);
+  const preview = session.screen === 'preview' && !terminal && !stopping && session.state !== 'STOPPING' && session.state !== 'STOP_FAILED';
+  const hasDevice = Boolean(session.screen && running) || preview;
   const physicalIphone = session.platform === 'ios' && !session.simulator;
   const status = sessionStatus(session, hasDevice);
   const liveBadge = liveState === 'ACTIVE' && !terminal ? <LiveBadge requests={session.deviceRequests} tested={session.sourceMode === 'ref'} /> : null;
@@ -62,7 +63,7 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
       {hasDevice && <div className="session-device">
         <DeviceScreen key={session.id} sessionId={session.id} fileName={fileBase} deviceName={session.device} deviceOs={session.deviceOs} onControls={setControls} onLive={setScreenLive}
           ios={session.platform === 'ios'} emulator={session.emulator} simulator={session.simulator} canStartOver={Boolean(session.artifact?.appId)} kind={session.emulator ? 'Emulador' : session.simulator ? 'Simulador' : 'Aparelho físico'}
-          badge={false} picking={picking} onPickEnd={endPick}
+          badge={false} preview={preview} picking={picking} onPickEnd={endPick}
           note={physicalIphone && liveState === 'ACTIVE' && !session.deviceRequests && <SessionNotice tone="info">Se o iPhone pedir “Permitir encontrar dispositivos na rede local”, toque em <strong>Permitir</strong>. Use o mesmo Wi-Fi do Mac.</SessionNotice>} />
       </div>}
       <ObserveTabs session={session} running={running} active={active} observe={observe} onObserve={choose}>

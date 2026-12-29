@@ -20,10 +20,12 @@ export function createIphoneAgent(core) {
   const agentInUse = device => core.sessions.coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
     && (core.control.engaged.has(session.id) || tunnels.has(session.id) || session.state === 'READY' || session.state === 'STARTING'));
   const openApp = sessionId => () => { const live = core.sessions.coordinator.get(sessionId); return live?.appStatus === 'OPEN' ? live.artifact?.appId : undefined; };
-  const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, appInFront: openApp(sessionId), inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
-  const physicalWda = (sessionId, device) => remember(sessionId, device, physicalAgent(device, { appInFront: openApp(sessionId), onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) }));
+  /** The automator opens only with the agent's permission, the general one or the session's, whoever asks for it. */
+  const allowed = sessionId => () => core.control.mayAct(sessionId);
+  const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, allowed: allowed(sessionId), appInFront: openApp(sessionId), inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
+  const physicalWda = (sessionId, device) => remember(sessionId, device, physicalAgent(device, { allowed: allowed(sessionId), appInFront: openApp(sessionId), onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) }));
   /** The Runner's agent on a real iPhone: a session drives it. */
-  const physicalAgent = (device, { appInFront, onNotice, peers }) => createWdaManager({ udid: device, appInFront, inUse: () => agentInUse(device), onNotice, device: async () => {
+  const physicalAgent = (device, { allowed, appInFront, onNotice, peers }) => createWdaManager({ udid: device, allowed, appInFront, inUse: () => agentInUse(device), onNotice, device: async () => {
       const hardware = await physicalHardware(device);
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
       const { open } = createIphonePath({ hardware, read: () => physicalHardware(device), connect: core.window.lanBridge.connect, peers });
@@ -34,8 +36,8 @@ export function createIphoneAgent(core) {
   const sessionWda = new Map();
   const remember = (sessionId, device, wda) => { sessionWda.set(sessionId, { device, wda }); return wda; };
   /**
-   * The route of a physical iPhone's app to this Mac through the relay in the session's agent (ios-reverse.mjs). The agent starts for the route even with the
-   * agent's permission off: only the tunnel uses it then. Fails with why the agent could not run.
+   * The route of a physical iPhone's app to this Mac through the relay in the session's agent (ios-reverse.mjs). Like every use of the
+   * agent it needs the permission: without it this fails saying so, and it is tried again. Fails with why the agent could not run.
    */
   async function openIosReverse(sessionId, device, { onState = () => {} } = {}) {
     core.control.warmControl(sessionId, 'ios', device);

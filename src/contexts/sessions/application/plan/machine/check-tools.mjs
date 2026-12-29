@@ -26,7 +26,7 @@ export const checkTools = {
   async ios(plan) {
     const [xcode, needs] = await Promise.all([plan.toolProbes.xcode(), needsOf(plan)]);
     if (!xcode.ok) return { problem: issue(XCODE_PROBLEMS[xcode.reason], errorMessages[XCODE_PROBLEMS[xcode.reason]]) };
-    const pod = await resolveBinary('pod', { extraDirs: toolSearchDirs() }).catch(() => null);
+    const pod = needs.pods === false || await resolveBinary('pod', { extraDirs: toolSearchDirs() }).catch(() => null);
     if (!pod) return { problem: missingTool('CocoaPods não encontrado.', 'cocoapods', 'Instalar CocoaPods') };
     return { teams: needs.teams, notes: xcodeServes(xcode.version, needs.xcode) ? []
       : [{ code: 'XCODE_PROJECT_VERSION', message: `Este projeto pede o Xcode ${needs.xcode.xcode} ou mais novo e este Mac tem o ${xcode.version}: o build pode falhar. Atualize o Xcode pela App Store.` }] };

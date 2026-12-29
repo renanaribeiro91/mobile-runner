@@ -76,7 +76,7 @@ const access = [
 ];
 
 const base = {
-  phones, guide: airplaySteps('Mobile Runner (Mac de Bia)'), access, agents: [{ agent: 'claude', state: 'connected' }], copiloto: { available: true, state: 'installed' },
+  phones, guide: airplaySteps('Mobile Runner'), access, agents: [{ agent: 'claude', state: 'connected' }], copiloto: { available: true, state: 'installed' },
   catalog: [repository], refs, options, devices, usage, contract, prerequisites, sessions: [android, web], installs: [], logs: {},
   inspector: { 'inspector.storage': { origin: 'http://x', kind: 'local', databases: [], items: [{ key: 'chave', value: 'valor' }] }, 'inspector.performance': metrics, 'inspector.store': { fail: 'INSPECTOR_UNAVAILABLE', reason: 'Este app foi instalado sem Live Reload.' } },
   update: { current: '0.1.21', latest: '0.1.21', notes: '', available: false, previous: null },

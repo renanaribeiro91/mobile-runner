@@ -7,8 +7,9 @@ import { validators } from '../../../../../electron/ipc/validation/ipc-schemas.m
 import { appleAccountItem } from '../../../../../src/contexts/prerequisites/application/apple/check-apple-account.mjs';
 import { absentJavas, detectJava, javaItem } from '../../../../../src/contexts/prerequisites/application/tools/check-java.mjs';
 import { prerequisiteCatalog, prerequisiteLink } from '../../../../../src/contexts/prerequisites/application/catalog/prerequisite-catalog.mjs';
+import { folderNeeds } from '../../../../../src/contexts/build/application/native-needs.mjs';
 import { projectNeeds } from '../../../../../src/contexts/prerequisites/application/checks/project-needs.mjs';
-import { androidStudioItem } from '../../../../../src/contexts/prerequisites/application/tools/check-native-tools.mjs';
+import { androidStudioItem, cocoapodsItem } from '../../../../../src/contexts/prerequisites/application/tools/check-native-tools.mjs';
 import { declaredTeams } from '../../../../../src/contexts/projects/infrastructure/inspection/native/native.mjs';
 import { installSystemPackage } from '../../../../../src/contexts/toolchain/infrastructure/install/common/package/install-system-package.mjs';
 import { installAndroidStudio, studioDownload } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
@@ -56,6 +57,23 @@ test('conta Apple: sem conta, ou de outra equipe, é aviso e nunca falta; sem Xc
   assert.equal(other.status, 'warn');
   assert.match(other.message, /Loja assina com a equipe Apple CCCCCCCCCC/);
   assert.doesNotMatch(other.message, /Caixa/);
+});
+
+test('CocoaPods só é pedido a quem usa: projeto com Swift Package Manager roda sem ele', async t => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-pods-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const pods = async () => (await folderNeeds({ checkoutPath: root, manifest: { platforms: { ios: {} } } }, 'ios')).pods;
+  assert.equal(await pods(), true, 'sem a pasta ios ainda não dá para dispensar');
+  await mkdir(path.join(root, 'ios/App/CapApp-SPM'), { recursive: true });
+  await writeFile(path.join(root, 'ios/App/CapApp-SPM/Package.swift'), '// swift-tools-version: 5.9\n');
+  assert.equal(await pods(), false);
+  const missing = { id: 'cocoapods', status: 'missing' }, ready = { id: 'cocoapods', status: 'ok' };
+  assert.equal(cocoapodsItem(missing, [{ pods: false }]), null);
+  assert.equal(cocoapodsItem(missing, [{ pods: false }, { pods: true }]), missing);
+  assert.equal(cocoapodsItem(missing, []), missing);
+  assert.equal(cocoapodsItem(ready, [{ pods: false }]), ready);
+  await writeFile(path.join(root, 'ios/App/Podfile'), "platform :ios, '15.0'\n");
+  assert.equal(await pods(), true);
 });
 
 test('a equipe do projeto só conta quando está escrita nele, não numa variável', () => {

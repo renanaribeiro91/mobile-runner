@@ -64,7 +64,7 @@ test('o celular que cai volta sozinho e não derruba o outro', async () => {
   const { subject, state, streams, kinds } = mirror();
   await subject.start('a'); await subject.start('b');
   await until(() => streams.length === 2);
-  streams[0].emit({ kind: 'h264', data: new Uint8Array([1]) });
+  streams[0].emit({ kind: 'video', data: new Uint8Array([1]) });
   state.phones = [android('b')];
   streams[0].emit({ kind: 'end', reason: 'DEVICE_STREAM_ENDED' });
   await until(() => kinds('a').includes('lost'));

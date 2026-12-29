@@ -1,4 +1,4 @@
-// The package must carry exactly what the tests ran: every file of dist/, electron/ and src/ inside the packed app.asar has the same bytes as the working tree.
+// The package must carry exactly what the tests ran: every file of dist/, electron/, src/ and vendor/ inside the packed app.asar has the same bytes as the working tree.
 // Usage: node scripts/release/verify-parity.mjs "<path to Mobile Runner.app>"  (or to an app.asar). Fails with the list of files that differ or are missing.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -16,7 +16,7 @@ const walk = async directory => (await Promise.all((await readdir(directory, { w
 
 const problems = [];
 let compared = 0;
-for (const folder of ['dist', 'electron', 'src']) {
+for (const folder of ['dist', 'electron', 'src', 'vendor']) {
   for (const file of await walk(path.join(root, folder))) {
     const relative = path.relative(root, file);
     if (/\.test\.mjs$/.test(relative)) continue;
@@ -28,4 +28,4 @@ for (const folder of ['dist', 'electron', 'src']) {
 }
 await stat(archive);
 if (problems.length) { console.error(`${problems.length} divergência(s) entre o pacote e o que os testes rodaram:\n${problems.slice(0, 40).join('\n')}`); process.exit(1); }
-console.log(`paridade ok: ${compared} arquivos de dist/, electron/ e src/ idênticos aos do repositório`);
+console.log(`paridade ok: ${compared} arquivos de dist/, electron/, src/ e vendor/ idênticos aos do repositório`);

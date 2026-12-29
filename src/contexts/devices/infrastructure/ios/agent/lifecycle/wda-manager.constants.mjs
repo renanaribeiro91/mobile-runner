@@ -28,3 +28,4 @@ export const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 50, mjpegServerFr
 export const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
 /** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */
 export const LOOPBACK = '127.0.0.1';
+export const NOT_ALLOWED = 'a permissão Agente pode tocar e digitar está desligada, e o automatizador só abre com ela';

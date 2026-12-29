@@ -1,0 +1,70 @@
+// @ts-check
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { androidSdkPath } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
+import { findAndroidStudio, studioInfo, studioIsReplaceable } from '../../../toolchain/infrastructure/android/android-studio.mjs';
+import { probeXcode } from '../../../toolchain/infrastructure/apple/xcode.mjs';
+import { stableRevision } from '../../../toolchain/infrastructure/install/android/command-line-tools.mjs';
+import { ANDROID_MANIFEST, ANDROID_REPOSITORY } from '../../../toolchain/infrastructure/install/android/install-android-sdk.constants.mjs';
+import { fetchText, requestContext } from '../../../toolchain/infrastructure/install/common/archive/download.mjs';
+import { isNewer, studioVersion } from '../../domain/tool-versions.mjs';
+import { FRESH_MS, LOOKUP_MS, STUDIO_FEED, XCODE_LISTING } from './tool-updates.constants.mjs';
+
+/** `id` is the line of Ajustes it belongs to; `installId` is what brings the new version, absent when it cannot be done from here (`note` says why). @typedef {{ id: string, current: string, latest: string, installId?: string, note?: string }} ToolUpdate */
+
+const download = async (/** @type {string} */ url) => fetchText(url, { ...await requestContext({}), signal: AbortSignal.timeout(LOOKUP_MS) });
+const macVersion = () => exec('/usr/bin/sw_vers', ['-productVersion'], { timeout: 5000 }).then((/** @type {{ stdout: string }} */ { stdout }) => stdout.trim());
+
+/** @param {{ fetch: typeof download, find?: typeof findAndroidStudio, platform?: NodeJS.Platform }} deps @returns {Promise<ToolUpdate[]>} */
+export async function studioUpdate({ fetch, find = findAndroidStudio, platform = process.platform }) {
+  const place = await find({ platform });
+  const build = place && (await studioInfo(place, platform))?.buildNumber;
+  if (!place || !build) return [];
+  const release = /<channel [^>]*status="release"[^>]*>[\s\S]*?<build [^>]*?number="AI-([\d.]+)"[^>]*?version="([^"]+)"/.exec(await fetch(STUDIO_FEED));
+  if (!release || !isNewer(release[1], build)) return [];
+  return [{ id: 'android-studio', current: studioVersion(build) ?? build, latest: release[2].split('|').at(-1)?.trim() ?? release[2],
+    ...(studioIsReplaceable(place, { platform }) ? { installId: 'android-studio-update' } : { note: 'Atualize pelo programa que o instalou neste computador.' }) }];
+}
+
+/** @param {{ fetch: typeof download, probe?: typeof probeXcode, macos?: () => Promise<string>, platform?: NodeJS.Platform }} deps @returns {Promise<ToolUpdate[]>} */
+export async function xcodeUpdate({ fetch, probe = probeXcode, macos = macVersion, platform = process.platform }) {
+  if (platform !== 'darwin') return [];
+  const found = await probe();
+  if (!found.ok) return [];
+  const { version, minimumOsVersion } = JSON.parse(await fetch(XCODE_LISTING)).results[0];
+  if (!isNewer(version, found.version)) return [];
+  return [{ id: 'xcode', current: found.version, latest: version, ...(minimumOsVersion && isNewer(minimumOsVersion, await macos()) ? { note: `Precisa do macOS ${minimumOsVersion} ou mais novo.` } : { installId: 'xcode-update' }) }];
+}
+
+/** @param {{ fetch: typeof download, sdk?: string }} deps @returns {Promise<ToolUpdate[]>} */
+export async function androidSdkUpdates({ fetch, sdk = androidSdkPath() }) {
+  const installed = await Promise.all([['adb', 'platform-tools'], ['emulator', 'emulator']].map(async ([id, folder]) =>
+    ({ id, folder, current: /^Pkg\.Revision=([\d.]+)/m.exec(await readFile(path.join(sdk, folder, 'source.properties'), 'utf8').catch(() => ''))?.[1] })));
+  if (!installed.some(item => item.current)) return [];
+  const manifest = await fetch(new URL(ANDROID_MANIFEST, ANDROID_REPOSITORY).href);
+  return installed.flatMap(({ id, folder, current }) => {
+    const latest = current && stableRevision(manifest, folder);
+    return latest && isNewer(latest, current) ? [{ id, current, latest, installId: 'android-sdk-update' }] : [];
+  });
+}
+
+/** The new versions of what this computer already has. One source out of reach only leaves its own tool without news. */
+export function createToolUpdates({ fetch = download, sources = [studioUpdate, xcodeUpdate, androidSdkUpdates], now = Date.now } = {}) {
+  /** @type {{ at: number, found: Promise<ToolUpdate[]> } | null} */
+  let last = null;
+  return {
+    /** @param {{ fresh?: boolean }} [options] */
+    list({ fresh = false } = {}) {
+      if (last && !fresh && now() - last.at < FRESH_MS) return last.found;
+      let complete = true;
+      const found = Promise.all(sources.map(source => source({ fetch }).catch(() => { complete = false; return /** @type {ToolUpdate[]} */ ([]); }))).then(lists => lists.flat());
+      const mine = last = { at: now(), found };
+      // An answer with a source missing is not kept: the next look asks again.
+      void found.then(() => { if (!complete && last === mine) last = null; });
+      return found;
+    },
+    /** What was installed changed. */
+    forget() { last = null; },
+  };
+}

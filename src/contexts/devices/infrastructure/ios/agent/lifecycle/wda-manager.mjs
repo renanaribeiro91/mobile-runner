@@ -12,7 +12,7 @@ import { agentEnv, createWdaBuild } from '../build/wda-build.mjs';
 import { createWdaClient } from '../client/wda-client.mjs';
 import { createWdaLifecycle } from './wda-lifecycle.mjs';
 import { stopAgent } from './wda-stop.mjs';
-import { BUILD_IDLE_MS, LAUNCH_TIMEOUT_MS, WAIT_MS, RETRY_AFTER_FAILURE_MS, RELAUNCH_DELAY_MS, MAX_RESTARTS, SILENT_OPEN_MS, SCREEN_WAIT_MS, PASSCODE, SCREEN_SETTINGS, REASONS, LOOPBACK } from './wda-manager.constants.mjs';
+import { BUILD_IDLE_MS, LAUNCH_TIMEOUT_MS, WAIT_MS, RETRY_AFTER_FAILURE_MS, RELAUNCH_DELAY_MS, MAX_RESTARTS, SILENT_OPEN_MS, SCREEN_WAIT_MS, PASSCODE, SCREEN_SETTINGS, REASONS, LOOPBACK, NOT_ALLOWED } from './wda-manager.constants.mjs';
 
 /** @typedef {import('../client/wda-agent.d.mts').DeviceTarget} DeviceTarget */
 /** @typedef {import('../client/wda-agent.d.mts').AgentState} AgentState */
@@ -31,12 +31,13 @@ const initialState = (/** @type {DeviceTarget | undefined} */ device) => ({
  * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
+ * `allowed()` says whether it may be opened at all: it exists for the agent, so without the agent's permission nothing opens it, not a touch, the screen nor the app's route.
  * `appInFront` is the app already open that comes back to the front once the agent opens.
- * @param {{ udid: string, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
+ * @param {{ udid: string, allowed?: () => boolean, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, silentOpenMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
  *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
-export function createWdaManager({ udid, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
+export function createWdaManager({ udid, allowed = () => true, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, silentOpenMs = SILENT_OPEN_MS, now = Date.now, onAutomation, terminateOnDevice,
   onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   const state = initialState(typeof deviceSpec === 'function' ? undefined : deviceSpec);
@@ -55,10 +56,11 @@ export function createWdaManager({ udid, appInFront = () => undefined, device: d
     /** Why it is not ready, in words for the person. */
     reason: () => state.failure?.details?.reason ?? REASONS[/** @type {keyof typeof REASONS} */ (state.phase)] ?? '',
     /** Starts preparing without waiting. */
-    warm() { if (!state.stopped && !state.starting && !holdsFailure()) begin(); },
+    warm() { if (allowed() && !state.stopped && !state.starting && !holdsFailure()) begin(); },
     /** The client of a running WDA; starts one if needed and waits up to `waitMs`. */
     async ready({ within = waitMs } = {}) {
       if (state.stopped) throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou' });
+      if (!allowed()) throw new RunnerError('WDA_UNAVAILABLE', { reason: NOT_ALLOWED });
       if (state.running) return state.running.client;
       if (holdsFailure()) throw state.failure;
       const pending = state.starting ?? begin();
@@ -77,6 +79,7 @@ export function createWdaManager({ udid, appInFront = () => undefined, device: d
     async relay() {
       if (!deviceSpec) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'só o iPhone físico usa o túnel do agente' });
       if (state.stopped) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'a sessão terminou' });
+      if (!state.running && !allowed()) throw new RunnerError('IOS_REVERSE_FAILED', { reason: NOT_ALLOWED });
       if (!state.running) await (state.starting ?? begin());
       const target = /** @type {DeviceTarget} */ (state.device);
       if (!target.stream) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'este aparelho não tem caminho até o agente' });

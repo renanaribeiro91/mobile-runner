@@ -1,7 +1,7 @@
 import { seconds } from '../../../domain/status/elapsed.mjs';
 
 /** The device of a session: turned on early, taken once and turned off when nobody uses it. */
-export function createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected }) {
+export function createSessionDevices({ devices, emulatorDns, persistExtra, phase, prepareControl, sessions, whileConnected }) {
   /** Virtual devices the Runner turned on, by id: the person's own (already on, or on by their hand) and physical ones never enter. */
   const poweredByRunner = new Set();
   /** Those left on for a session that was still preparing, by id. @type {Map<string, any>} */
@@ -32,7 +32,11 @@ export function createSessionDevices({ devices, emulatorDns, phase, prepareContr
       const since = Date.now();
       await phase(entry, 'DEVICE_BOOT', 'Ligando o aparelho enquanto o app é preparado.');
       const target = await ensureDevice(entry, intent, signal);
-      if (!entry.install) prepareControl(entry.id, intent.platform, target.id);
+      if (!entry.install) {
+        prepareControl(entry.id, intent.platform, target.id);
+        // Seen from now on, while the app is still being made.
+        await persistExtra(entry, { readyDevice: { id: target.id, name: target.name } });
+      }
       await phase(entry, 'DEVICE_BOOT', `${target.name} pronto em ${seconds(since)}.`);
       return target;
     })();

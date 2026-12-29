@@ -24,6 +24,10 @@ test('session.stop leva junto só o provedor pedido, e recusa o que outro app vi
   let next = 1;
   const call = (channel, payload) => { const id = next++; const reply = replyTo(port, id); port.emit('message', { data: { id, channel, payload } }); return reply; };
 
+  // Whatever fails below, the core is closed: left open it would hold the whole run.
+  let closed = false;
+  t.after(async () => { if (!closed) await call('core.shutdown', {}); });
+
   // A live session owned by "someone else": the control endpoint answers stop and records STOPPED, like a real owner would.
   const sessions = new Map();
   const write = async (entry, patch) => {
@@ -48,6 +52,8 @@ test('session.stop leva junto só o provedor pedido, e recusa o que outro app vi
   await live(first, { links: [link] });
   await live(second, { links: [{ ...link, startedHere: false }] });
   const stateOf = async id => JSON.parse(await readFile(path.join(root, 'sessions', id, 'state.json'), 'utf8')).state;
+  // The owner answers the request first and stops right after.
+  const stopped = async id => { const deadline = Date.now() + 10000; while (Date.now() < deadline && (await stateOf(id)) !== 'STOPPED') await new Promise(resolve => setTimeout(resolve, 50)); return stateOf(id); };
 
   const refused = await call('session.stop', { sessionId: first, alsoStop: [provider] });
   assert.equal(refused.error.code, 'LINKED_PROVIDER_IN_USE');
@@ -60,10 +66,9 @@ test('session.stop leva junto só o provedor pedido, e recusa o que outro app vi
 
   // Without alsoStop the provider stays; once the other app is gone, stopping along takes the provider down.
   assert.equal((await call('session.stop', { sessionId: second })).error, undefined);
-  assert.deepEqual([await stateOf(second), await stateOf(provider)], ['STOPPED', 'RUNNING']);
+  assert.deepEqual([await stopped(second), await stateOf(provider)], ['STOPPED', 'RUNNING']);
   assert.equal((await call('session.stop', { sessionId: first, alsoStop: [provider] })).error, undefined);
-  const deadline = Date.now() + 10000;
-  while (Date.now() < deadline && (await stateOf(provider)) !== 'STOPPED') await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual([await stateOf(first), await stateOf(provider)], ['STOPPED', 'STOPPED']);
+  assert.deepEqual([await stopped(first), await stopped(provider)], ['STOPPED', 'STOPPED']);
+  closed = true;
   assert.equal((await call('core.shutdown', {})).result.stopped, true);
 });

@@ -7,32 +7,33 @@ import { iosKeyRefusal } from '../../../../../contexts/devices/infrastructure/io
 import { releaseIdleAgents } from '../../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-parking.mjs';
 import { getSettings, onSettingsChanged } from '../../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
+import { hasEnded, isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { createControlOpenings } from '../choices/control-openings.mjs';
 import { createPreparedControls } from '../choices/prepared-controls.mjs';
+import { createPersonHand } from './person-hand.mjs';
 
 /** The control of a live session's device: the switch, what is prepared ahead and who may act. */
 export function createSessionControl(core) {
   /** Whether the agent may touch and type in this session: the person's choice there, else the general one. It opens nothing by itself. */
   const mayAct = sessionId => controlAllowed(agentChoice.get(sessionId), agentMayAct);
-  /** What is ready before it is asked for: the control in use, the one the agent may use and a Simulator's, which this computer opens with nobody's passcode, so the person's first touch never waits. On an iPhone it is the automator, which only the agent's permission brings along. */
+  /** What is ready before it is asked for: the control in use and the one the agent may use. On an iPhone or Simulator it is the automator, which only the agent's permission opens. */
   function prepareControl(sessionId, platform, device) {
     if (platform === 'ios' && !isPhysicalIos(device)) core.simulators.warm();
-    if (platform === 'ios' && (mayAct(sessionId) || !isPhysicalIos(device))) engaged.add(sessionId);
+    if (platform === 'ios' && mayAct(sessionId)) engaged.add(sessionId);
     if (engaged.has(sessionId) || (platform === 'android' && mayAct(sessionId))) warmControl(sessionId, platform, device);
   }
   const engaged = new Set();
   const agentChoice = new Map();
-  let agentMayAct = true;
+  let agentMayAct = false;
   void getSettings().then(value => { agentMayAct = value.agentMayAct; }, () => {});
   onSettingsChanged(value => {
     if (value.agentMayAct === agentMayAct) return;
     agentMayAct = value.agentMayAct;
     const running = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session));
     if (agentMayAct) { for (const session of running) prepareControl(session.id, session.platform, session.device.id); return; }
-    letGoOf(running.map(session => session.id).filter(sessionId => !core.screens.wantedScreens.has(sessionId)));
+    letGoOf(running.map(session => session.id));
   });
-  // `engaged` is the device's control in use, apart from the agent's permission (`mayAct`). On the iPhone and the Simulator it is the automator: the agent's permission opens it, and so does the person's own need of it, whatever the permission says; the Android touch server is invisible on the phone, so the person's open screen keeps it ready.
+  // `engaged` is the device's control in use, apart from the agent's permission (`mayAct`). On the iPhone and the Simulator it is the automator, which exists for the agent: only its permission opens it. The Android touch server is invisible on the phone, so the person's open screen keeps it ready.
   const androidWantsTouch = sessionId => engaged.has(sessionId) || core.screens.wantedScreens.has(sessionId);
   const { warmControl, wdaOf, injectorOf, releasePrepared } = createPreparedControls(core, { controls: () => controls });
   const controls = createControlOpenings(core);
@@ -46,21 +47,27 @@ export function createSessionControl(core) {
       throw error;
     }
   }
-  /**
-   * What the person does on the screen always reaches the device, whatever the agent's permission: on an iPhone or Simulator the automator opens for it and the touch waits.
-   * Returns the action's arguments, measured on the device: the cable's picture may have another size. Only a key the iPhone does not have is refused.
-   */
+  const hand = createPersonHand(core);
+  /** Whether what the person does goes by their own hand: always on an iPhone or Simulator, except while the agent's permission has the automator already open. */
+  const byHand = (sessionId, by) => by === 'person' && core.sessions.coordinator.get(sessionId)?.platform === 'ios' && !(mayAct(sessionId) && controlReady(controlNow(sessionId)));
+  /** The arguments of the person's action, measured on the device: the cable's picture may have another size. Only a key the iPhone does not have is refused. */
   async function personTouch(sessionId, by, action, args = {}) {
     assertControllable(sessionId);
     const live = core.sessions.coordinator.get(sessionId);
     if (by !== 'person' || live?.platform !== 'ios') return args;
     const refusal = action === 'press' ? iosKeyRefusal(args.key, isPhysicalIos(live.device?.id)) : null;
     if (refusal) throw refusal;
-    engage(sessionId);
+    if (byHand(sessionId, by)) return args;
     const seen = core.screens.screens.get(sessionId)?.pictureSize?.();
     if (!seen || !args.at) return args;
     try { return onDevice(args, seen, (await controls.screenOf(sessionId)()).size); }
     catch (error) { if (error?.details?.pending) throw error; return args; }
+  }
+  /** One finger of the person that follows theirs. The Simulator takes it from this computer, with the automator open or not. */
+  async function personFinger(sessionId, by, phase, x, y) {
+    assertControllable(sessionId);
+    if (by === 'person' && core.sessions.coordinator.get(sessionId)?.platform === 'ios') await hand.touch(sessionId, phase, x, y);
+    else await controlOf(sessionId).touch({ phase, x, y });
   }
   /** The control of the session's device. `looks` is the agent only reading the screen, which needs no permission where reading opens nothing (browser, Android). */
   function controlOf(sessionId, by = 'person', { start = true, looks = false } = {}) {
@@ -72,7 +79,7 @@ export function createSessionControl(core) {
     }
     return controls.of(sessionId);
   }
-  const { engage, disengage, letGoOf } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => { const live = core.sessions.coordinator.get(sessionId); return core.screens.wantedScreens.has(sessionId) && Boolean(live?.device?.id) && (live.platform === 'android' || !isPhysicalIos(live.device.id)); },
+  const { engage, disengage, letGoOf } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => { const live = core.sessions.coordinator.get(sessionId); return core.screens.wantedScreens.has(sessionId) && Boolean(live?.device?.id) && live.platform === 'android'; },
     warm: sessionId => { const live = core.sessions.coordinator.get(sessionId); if (live?.device?.id) warmControl(sessionId, live.platform, live.device.id); } });
   /** The agent's permission on a session, read or changed. Nothing the person does depends on it. */
   async function agentControl(sessionId, allowed) {
@@ -80,12 +87,14 @@ export function createSessionControl(core) {
     const { platform, device } = core.sessions.coordinator.get(sessionId);
     if (allowed !== undefined) agentChoice.set(sessionId, allowed);
     if (allowed && device?.id) prepareControl(sessionId, platform, device.id);
-    // The person's open screen keeps the control: only the agent stops acting.
-    else if (allowed === false && engaged.has(sessionId) && !core.screens.wantedScreens.has(sessionId)) void disengage(sessionId);
+    // The automator leaves with the permission; the touch server of an Android stays with the person's open screen (`inUse`).
+    else if (allowed === false && engaged.has(sessionId)) void disengage(sessionId);
     return { allowed: mayAct(sessionId) };
   }
   /** How the control in use is now; undefined while nothing uses it. */
   const controlNow = sessionId => engaged.has(sessionId) ? controls.of(sessionId).capabilities() : undefined;
+  /** Whether a session has its control in use on this device. */
+  const opensOn = device => [...engaged].some(sessionId => core.sessions.coordinator.get(sessionId)?.device?.id === device);
   /** The picture of the screen, which is only looking: an iPhone gives it with nothing opened on it, by its control only when that is already open. */
   async function printOf(sessionId, { start = true } = {}) {
     const live = core.sessions.coordinator.get(sessionId);
@@ -101,11 +110,18 @@ export function createSessionControl(core) {
     requireCondition(live?.device?.id && isRunning(live), 'SESSION_NOT_LIVE');
     return live;
   }
+  /** The device to look at: the live session's, or the one that is already on while the app is made. */
+  function seenDevice(sessionId) {
+    const session = core.sessions.coordinator.get(sessionId);
+    if (session?.device?.id || !session?.readyDevice?.id) return liveDevice(sessionId);
+    requireCondition(!hasEnded(session) && session.state !== 'STOPPING', 'SESSION_NOT_LIVE');
+    return { ...session, device: session.readyDevice };
+  }
   /** Lets the control go in the background, so the next request opens it from nothing (the build the device agent needs is kept). */
   function startAgain(sessionId) {
     void releasePrepared(sessionId)?.catch(() => {});
     void controls.drop(sessionId);
   }
 
-  return { mayAct, engaged, agentChoice, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
+  return { mayAct, engaged, agentChoice, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, opensOn, engage, agentControl, personTouch, personFinger, byHand, hand, actingOf, liveDevice, seenDevice, startAgain };
 }

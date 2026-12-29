@@ -2,33 +2,24 @@
 import { lanInterface } from '../../../../device-route/infrastructure/dns/endpoint-resolver.mjs';
 import { neighbors } from '../../connection/network/neighbors.mjs';
 import { forgetEars, mdnsEars } from '../../connection/network/mdns-ears.mjs';
-import { readName } from '../../connection/network/mdns-packet.mjs';
+import { question, recordsIn } from '../../connection/network/mdns-packet.mjs';
 import { MDNS, PLACE } from '../../connection/network/mdns.constants.mjs';
 import { SERVICES, ASK_AT_MS, LISTEN_MS, OTHERS_MS } from './wireless-announcements.constants.mjs';
-import { encodedLabels } from '../../../../device-route/infrastructure/dns/dns-name.mjs';
 
 /** @typedef {{ name: string, address: string }} Heard */
 /** @typedef {{ connect: Heard[], pairing: Heard[] }} Announced */
 
-const labels = (/** @type {string} */ name) => Buffer.concat([encodedLabels(name), Buffer.from([0])]);
-/** One question per service, answered straight to whoever asked. */
-const question = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]), ...Object.values(SERVICES).flatMap(service => [labels(`${service}._tcp.local`), Buffer.from([0, 12, 0x80, 1])])]);
+const asking = question(Object.values(SERVICES));
 
 /** The Android phones an mDNS answer announces, at the address it came from. A packet that is not one announces none. @param {Buffer} packet @param {string} host @returns {Announced} */
 export function announcedIn(packet, host) {
   /** @type {Announced} */
   const found = { connect: [], pairing: [] };
-  try {
-    let at = 12;
-    for (let left = packet.readUInt16BE(4); left > 0; left--) at = readName(packet, at).end + 4;
-    for (let left = packet.readUInt16BE(6) + packet.readUInt16BE(8) + packet.readUInt16BE(10); left > 0; left--) {
-      const { parts, end } = readName(packet, at);
-      const service = /** @type {const} */ (['connect', 'pairing']).find(kind => parts[1] === SERVICES[kind]);
-      // A record that says goodbye has no time to live.
-      if (packet.readUInt16BE(end) === PLACE && service && packet.readUInt32BE(end + 4)) found[service].push({ name: parts[0], address: `${host}:${packet.readUInt16BE(end + 14)}` });
-      at = end + 10 + packet.readUInt16BE(end + 8);
-    }
-  } catch { /* cut or foreign packet: what was read before still counts */ }
+  for (const { parts, type, seconds, data } of recordsIn(packet)) {
+    const service = /** @type {const} */ (['connect', 'pairing']).find(kind => parts[1] === SERVICES[kind]);
+    // A record that says goodbye has no time to live.
+    if (type === PLACE && service && seconds && data.length >= 6) found[service].push({ name: parts[0], address: `${host}:${data.readUInt16BE(4)}` });
+  }
   return found;
 }
 
@@ -58,7 +49,7 @@ export async function hearPhones({ from = lanInterface()?.address, to = MDNS, li
     const near = known().catch(() => /** @type {string[]} */ ([]));
     const ask = (/** @type {string} */ host) => {
       // A way out that no longer exists: the next search opens another.
-      if (mine.hears.has(hear) && !mine.closed) mine.asker.send(question, to.port, host, error => { if (error && host === to.host) forgetEars(mine); });
+      if (mine.hears.has(hear) && !mine.closed) mine.asker.send(asking, to.port, host, error => { if (error && host === to.host) forgetEars(mine); });
     };
     for (const at of ASK_AT_MS) timers.push(setTimeout(() => { ask(to.host); void near.then(hosts => hosts.forEach(ask)); }, at));
     timers.push(setTimeout(done, listenMs));

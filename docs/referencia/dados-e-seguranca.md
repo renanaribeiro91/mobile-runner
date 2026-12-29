@@ -50,7 +50,9 @@ Cada ação de `device_act`, `device_app` e `device_environment` grava uma linha
 
 Pelo cabo, o Runner vê a tela do iPhone pela captura do próprio macOS, que pede a permissão de Câmera do Mac. A imagem fica no computador.
 
-Sem cabo, a tela chega pelo Espelhar Tela do iPhone. Enquanto um iPhone sem cabo é esperado ou visto, numa sessão ou na página Espelhamento, e por até cinco minutos depois, o Runner aparece na lista de telas da rede local e escuta numa porta. Ele só aceita um iPhone com o nome de um que este computador já conhece e espera; o nome não é uma senha, então use uma rede de confiança. O vídeo vem cifrado, direto do iPhone para o computador, e o som é descartado. A peça que abre essa cifra é de terceiros, com licença GPL-3.0, e vai com o código-fonte em `vendor/airplay/`.
+No iOS 27 ou mais novo, a tela vem do próprio iPhone pela ligação cifrada que o macOS mantém com ele, com cabo ou sem. Se faltar o componente de desenvolvimento da Apple, o Runner baixa do GitHub uma cópia fixada e conferida por SHA-256, e a Apple a assina para aquele iPhone; ela sai quando ele reinicia. O programa que faz isso é de código aberto (MIT) e vai com o código-fonte em `vendor/iphone/`.
+
+Em iPhones mais antigos sem cabo, a tela chega pelo Espelhar Tela. Enquanto um iPhone sem cabo é esperado ou visto, numa sessão ou na página Espelhamento, e por até cinco minutos depois, o Runner aparece na lista de telas da rede local e escuta numa porta. Ele só aceita um iPhone com o nome de um que este computador já conhece e espera; o nome não é uma senha, então use uma rede de confiança. O vídeo vem cifrado, direto do iPhone para o computador, e o som é descartado. A peça que abre essa cifra é de terceiros, com licença GPL-3.0, e vai com o código-fonte em `vendor/airplay/`.
 
 Para tocar e digitar num iPhone de verdade, o Runner compila o WebDriverAgent assinado com a equipe de desenvolvimento da sua conta Apple, escolhida entre os certificados do chaveiro (**Ajustes** mostra a equipe quando há mais de uma). Isso tem efeitos fora do Runner, na sua conta e no aparelho:
 

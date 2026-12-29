@@ -400,8 +400,10 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
   const doctor = { prerequisites: [{ id: 'git', status: 'ok', message: 'Git disponível.' }, { id: 'jdk', status: 'missing', message: 'Java não encontrado.', action: 'Use o botão', prerequisite: { installId: 'jdk', url: 'https://adoptium.net' } },
     { id: 'registry', status: 'warn', message: 'Nenhum token salvo.', action: 'Se precisar, informe' }] };
   const checked = await call('prerequisites_check', {}, { 'doctor.run': doctor });
-  assert.deepEqual(checked.seen, [{ channel: 'doctor.run', payload: {} }]);
+  assert.deepEqual(checked.seen, [{ channel: 'doctor.run', payload: {} }, { channel: 'doctor.updates', payload: {} }]);
   assert.deepEqual(JSON.parse(checked.text), { ready: false, pending: [{ id: 'jdk', status: 'missing', message: 'Java não encontrado.', action: 'Use o botão', install: 'jdk', link: 'https://adoptium.net' }, { id: 'registry', status: 'warn', message: 'Nenhum token salvo.', action: 'Se precisar, informe' }] });
+  const newer = { updates: [{ id: 'xcode', current: '26.5', latest: '27.3', installId: 'xcode-update' }] };
+  assert.deepEqual(JSON.parse((await call('prerequisites_check', {}, { 'doctor.run': { prerequisites: [doctor.prerequisites[0]] }, 'doctor.updates': newer })).text), { ready: true, pending: [], updates: [{ id: 'xcode', current: '26.5', latest: '27.3', install: 'xcode-update' }] });
 
   const installed = await call('prerequisite_install', { id: 'node', version: '20.11.1' }, { 'doctor.install': { id: 'node', version: '20.11.1', status: 'installed' } });
   assert.deepEqual(installed.seen[0], { channel: 'doctor.install', payload: { id: 'node', version: '20.11.1', wait: true } });

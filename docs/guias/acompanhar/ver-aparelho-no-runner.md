@@ -30,11 +30,11 @@ Para mostrar um celular sem projeto nem sessão, ou dois lado a lado, use **Espe
 
 ### Ver a tela
 
-1. Abra **Sessões** e selecione a sessão em execução. Resultado esperado: o painel do aparelho aparece ao lado dos logs. A barra abaixo da tela tem as teclas do aparelho e, depois de um traço, os ícones **Capturar a tela** e **Gravar a tela**; passe o mouse para ler a dica. A barra aparece também quando o toque não está liberado.
+1. Abra **Sessões** e selecione a sessão. Resultado esperado: o painel do aparelho aparece ao lado dos logs assim que o aparelho está pronto, com o app ainda sendo gerado. Até o app abrir, ele é só para ver. A barra abaixo da tela tem as teclas do aparelho e, depois de um traço, os ícones **Capturar a tela** e **Gravar a tela**; passe o mouse para ler a dica. A barra aparece também quando o toque não está liberado.
 2. Leia o cabeçalho do painel. Resultado esperado: ele traz o nome do aparelho e, ao lado, o tipo (**Emulador** ou **Aparelho físico**) e, quando o Runner consegue ler, a versão do sistema, como `Emulador · Android 14`.
 3. No Android, espere a imagem. Resultado esperado: o selo do painel passa de **Conectando…** para **Ao vivo**. O Runner só envia a imagem enquanto o painel está visível na janela, para poupar o computador.
 <!--mac-->
-4. No simulador ou num iPhone de verdade, abra a sessão. Resultado esperado: a tela aparece e você já clica e digita por ela, por cabo ou Wi-Fi, com VPN ou sem. Num iPhone sem cabo, o painel mostra **Esperando o iPhone** e os passos: no iPhone, **Central de Controle**, **Espelhar Tela**, **Mobile Runner** ([passos](espelhamento.md#ver-um-iphone-sem-cabo)). Ao escolher, a tela entra sozinha. Na primeira vez neste Mac, preparar o iPhone leva alguns minutos; um clique dado antes disso mostra **Preparando o toque** e chega quando ficar pronto. Se o cabo soltar ou a rede cair, o painel diz **Reconectando** e a imagem volta sozinha.
+4. No simulador ou num iPhone de verdade, abra a sessão. Resultado esperado: a tela aparece, e você já clica e digita por ela quando o app abre, sem nada a preparar. Com iOS 27 ou mais novo, ou no cabo, ela entra sozinha. Num iPhone mais antigo sem cabo, o painel mostra **Esperando o iPhone** e os passos: no iPhone, **Central de Controle**, **Espelhar Tela**, **Mobile Runner** ([passos](espelhamento.md#ver-um-iphone-sem-cabo)). É o mesmo vídeo do **Espelhamento**: se o iPhone já está nele, a sessão o mostra na hora. Se o cabo soltar ou a rede cair, o painel diz **Reconectando** e a imagem volta sozinha.
 <!--/mac-->
 
 ### Usar o aparelho pela imagem
@@ -46,6 +46,7 @@ Clique na imagem antes de digitar, para o teclado do computador falar com ela.
 - Abaixo da imagem ficam os botões **Voltar**, **Início** e **Apps recentes**, que fazem o papel dos botões do aparelho.
 <!--mac-->
 - No iPhone e no simulador fica só **Início**, e **Esc** não tem efeito.
+- Num iPhone de verdade, o seu clique vai para a página do app. O que é do iPhone, como um aviso de permissão, a câmera, a lista de um campo de seleção e o botão **Início**, você toca no próprio aparelho, e a imagem acompanha.
 <!--/mac-->
 
 Letras com acento, como `ç` e `ã`, não são enviadas pelo teclado do computador. Para escrevê-las, use o teclado do próprio aparelho.

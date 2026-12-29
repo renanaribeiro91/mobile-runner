@@ -7,6 +7,7 @@ import { reveal } from '../../../../shared/window/model/reveal';
 import { AccessSettings } from '../../../settings/access/components/AccessSettings';
 import { SigningTeam } from '../../../settings/signing/components/SigningTeam';
 import type { Prerequisite } from '../types/machine.types';
+import { useToolUpdates } from '../hooks/use-tool-updates';
 import { missingTools } from '../model/machine-report';
 import type { Props } from '../types/machine-settings.types';
 import { PrerequisiteRow } from './PrerequisiteRow';
@@ -14,8 +15,14 @@ import { InstallEverything } from './InstallEverything';
 
 /** Ajustes: the tools of this computer, access to the dependencies, signing and disk space. */
 export function MachineSettings({ title, machine: { prerequisites, checking, failure, check }, report, usedPlatforms, installer, active, onOpenSessions }: Props) {
+  const { updates, look } = useToolUpdates({ shown: active, prerequisites });
+  // What is missing or broken comes first: a new version is offered only for what is ready.
+  const updateOf = (item: Prerequisite) => item.status === 'ok' ? updates.find(update => update.id === item.id.toLowerCase()) : undefined;
   function actionOf(item: Prerequisite) {
-    if (item.status === 'ok') return null;
+    if (item.status === 'ok') {
+      const newer = targetFor(updateOf(item)?.installId);
+      return newer && <InstallTool target={newer} installer={installer} help={item.prerequisite?.url} />;
+    }
     const id = item.id.toLowerCase();
     if (id === 'registry') return <button type="button" onClick={() => reveal('registry-title', 'registry-token')}>Informar token</button>;
     if (id === 'corporate-ca') return <button type="button" onClick={() => { void check(); }}>Verificar de novo</button>;
@@ -31,11 +38,11 @@ export function MachineSettings({ title, machine: { prerequisites, checking, fai
     <section aria-label="Ajustes">
       <div className="section-head"><p className="hint" aria-live="polite">{report.total > 0 ? `${report.ready} de ${report.total} prontos` : checking ? 'Verificando…' : ''}</p>
         <span className="inline"><InstallEverything targets={missingTools(report, usedPlatforms)} installer={installer} />
-        <button type="button" onClick={() => { void check(); }} disabled={checking} aria-busy={checking}>
+        <button type="button" onClick={() => { void look(true); void check(); }} disabled={checking} aria-busy={checking}>
           {checking ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}{checking ? 'Verificando…' : 'Verificar de novo'}</button></span></div>
       {report.groups.map(group => <div className="check-group" key={group.id}>
         <h2>{group.title}</h2>
-        <ul className="checks">{group.items.map(item => <PrerequisiteRow key={item.id} item={item} action={actionOf(item)} />)}</ul></div>)}
+        <ul className="checks">{group.items.map(item => <PrerequisiteRow key={item.id} item={item} action={actionOf(item)} update={updateOf(item)} />)}</ul></div>)}
       {failure === 'CORE_TIMEOUT' ? <p role="status" className="notice" data-tone="warn">{messageFor(failure)}</p> : failure && <p role="alert">{messageFor(failure)}</p>}
       <div className="disclosure-group">
         <AccessSettings prerequisites={prerequisites} onChanged={() => { void check(); }} />

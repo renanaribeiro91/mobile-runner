@@ -14,8 +14,8 @@ function shown({ control = false } = {}) {
 test('sem cabo, a tela espera com os passos; escolhido no iPhone, o vídeo entra, e a espera volta se ele sair', () => {
   const { frames, stream, viewer, left } = shown();
   assert.deepEqual(frames[0].guide.steps.slice(1), ['Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
-  viewer().onOpen(); viewer().onFrame({ kind: 'h264' });
-  assert.deepEqual(frames.slice(1), [{ kind: 'hint' }, { kind: 'h264' }]);
+  viewer().onOpen(); viewer().onFrame({ kind: 'video' });
+  assert.deepEqual(frames.slice(1), [{ kind: 'hint' }, { kind: 'video' }]);
   viewer().onEnd();
   assert.ok(frames.at(-1).guide);
   stream.stop();

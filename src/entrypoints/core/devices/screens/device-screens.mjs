@@ -27,11 +27,12 @@ export function createDeviceScreens(core) {
     const turn = {};
     turns.set(sessionId, turn);
     const current = () => turns.get(sessionId) === turn;
-    let size;
+    let size, painted = false;
     const emit = latestImageFirst(frame => {
       if (!current()) return;
       if (frame.kind === 'end') { comeBack(sessionId, frame); return; }
-      if (frame.kind === 'image' || frame.kind === 'h264') failures.delete(sessionId);
+      if (frame.kind === 'image' || frame.kind === 'video') { painted = true; failures.delete(sessionId); }
+      if (frame.guide) painted = false;
       if (frame.kind === 'meta') size = { width: frame.width, height: frame.height };
       core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: true } : {}) });
     });
@@ -42,7 +43,7 @@ export function createDeviceScreens(core) {
     const { stream, byControl, mixed } = opened;
     const shown = { wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); }, ...(byControl && !mixed ? {} : { pictureSize: () => size }) };
     screens.set(sessionId, shown);
-    if (live.platform === 'ios' && !byControl) void upgradeWhenReady(sessionId, live, current);
+    if (live.platform === 'ios' && !byControl) void upgradeWhenReady(sessionId, live, current, () => mixed && painted);
   }
   /** The picture ended: the last one stays, the window is told it is coming back, and it is opened again until the person closes it. */
   function comeBack(sessionId, ending) {
@@ -51,8 +52,10 @@ export function createDeviceScreens(core) {
     failures.set(sessionId, failed);
     core.window.emit('device.screen', { sessionId, ...lostFrame(failed, ending) });
     const timer = setTimeout(() => {
-      const live = core.sessions.coordinator.get(sessionId);
-      if (wantedScreens.has(sessionId) && live?.device?.id && isRunning(live)) void beginScreen(sessionId, live);
+      if (!wantedScreens.has(sessionId)) return;
+      let live;
+      try { live = core.control.seenDevice(sessionId); } catch { return; }
+      void beginScreen(sessionId, live);
     }, retryIn(failed));
     timer.unref();
     screens.set(sessionId, { stop: () => clearTimeout(timer) });
@@ -64,17 +67,17 @@ export function createDeviceScreens(core) {
   async function openScreen(sessionId, live, emit) {
     const { platform, device } = live;
     if (platform !== 'ios') {
-      if (platform === 'android') { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
+      if (platform === 'android' && isRunning(live)) { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
       return { stream: await startScreenStream(platform, device.id, emit) };
     }
     return iphone.open(sessionId, live, emit);
   }
-  /** A picture that does not come from the control gives way to it as soon as it is ready, with no one asking; one that failed is tried again meanwhile, less and less often. */
-  async function upgradeWhenReady(sessionId, live, current) {
+  /** A picture that does not come from the control gives way to it as soon as it is ready, with no one asking, except a live video (`stays`), which is better than the control's; one that failed is tried again meanwhile, less and less often. */
+  async function upgradeWhenReady(sessionId, live, current, stays) {
     let retryAt = 0, wait = CONTROL_RETRY_MS;
     while (current()) {
       const control = core.control.controlNow(sessionId);
-      if (controlReady(control)) { await beginScreen(sessionId, live); return; }
+      if (controlReady(control) && !stays()) { await beginScreen(sessionId, live); return; }
       if (control && (controlMayOpen(control) || Date.now() >= retryAt)) {
         core.control.controls.warm(sessionId);
         if (!controlMayOpen(control)) { retryAt = Date.now() + wait; wait = Math.min(wait * 2, CONTROL_RETRY_MAX_MS); }

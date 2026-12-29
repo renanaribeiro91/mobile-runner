@@ -26,14 +26,14 @@ async function open(url) {
   return { app, page, section: page.getByRole('region', { name: 'Nova sessão' }) };
 }
 
-// A escolha diz, na hora, o que roda, se precisa do Runner aberto, se a sessão é acompanhada e quais projetos ligados valem.
+// Cada escolha diz numa linha o que a separa das outras; a comparação completa fica no guia Live Reload e Branch.
 const MODES = [
-  ['Desenvolver', ['Roda a sua pasta, com recarga ao salvar.', 'Precisa do Runner aberto.', 'Acompanha logs, rede e tela.', 'Projetos ligados: local ou de uma branch.']],
-  ['Testar uma branch', ['Roda uma branch fixa, sem recarga.', 'Precisa do Runner aberto.', 'Acompanha logs, rede e tela.', 'Projetos ligados: local ou de uma branch.']],
-  ['Instalar o app', ['Instala o app completo no aparelho.', 'Funciona sozinho, com o Runner fechado.', 'Não acompanha logs, rede nem tela.', 'Projetos ligados: endereço publicado.']],
+  ['Desenvolver', 'Sua pasta, com recarga ao salvar.'],
+  ['Testar uma branch', 'Uma versão fixa, sem recarga.'],
+  ['Instalar o app', 'Abre sem o Runner, sem logs nem tela.'],
 ];
 
-test('os três modos dizem o que roda, se precisam do Runner, se são acompanhados e quais projetos ligados valem, igual na web e no celular', async () => {
+test('os três modos dizem numa linha o que os separa, igual na web e no celular', async () => {
   const server = await createServer({ configFile: 'vite.config.mjs', server: { port: 0 } });
   await server.listen();
   let app;
@@ -45,14 +45,14 @@ test('os três modos dizem o que roda, se precisam do Runner, se são acompanhad
       // O iPhone só existe num Mac.
       if (!await section.getByRole('radio', { name: platform }).count()) continue;
       await section.getByRole('radio', { name: platform }).check();
-      for (const [name, facts] of MODES) {
+      for (const [name, note] of MODES) {
         const card = section.locator('.ns-card').filter({ hasText: name });
         if (name === 'Instalar o app' && platform === 'Navegador') {
           await expect(card).toContainText('Escolha Android');
           continue;
         }
-        for (const fact of facts) await expect(card, `${name} em ${platform}`).toContainText(fact);
-        await expect(section.getByRole('radio', { name })).toHaveAccessibleDescription(new RegExp(facts[0].replace(/[.]/g, '\\.')));
+        await expect(card.locator('.ns-card-note'), `${name} em ${platform}`).toHaveText(note);
+        await expect(section.getByRole('radio', { name })).toHaveAccessibleDescription(note);
       }
     }
   } finally { await app?.close(); await server.close(); }

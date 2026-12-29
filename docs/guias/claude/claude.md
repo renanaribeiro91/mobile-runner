@@ -84,9 +84,9 @@ O jeito de tocar muda conforme o aparelho, e o Runner cuida disso sozinho:
 | **Navegador** | Não | Pela própria janela da sessão. |
 | **Android** | Não | Pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela. |
 <!--mac-->
-| **iPhone e Simulador** | Sim, e o Runner cuida dele | Por um app que o Runner abre no aparelho, o automatizador, porque o iOS não aceita toques de fora sem ele. |
+| **iPhone e Simulador** | Sim, só com a chave ligada | Por um app que o Runner abre no aparelho, o automatizador. |
 
-O automatizador é um adicional: só existe no iPhone e no Simulador, e serve para tocar nele pelo computador. A tela aparece com ou sem ele. Você não liga nem desliga nada: o Runner o abre (no Simulador, já no começo da sessão; no iPhone, quando é preciso) e o fecha quando a sessão termina. Se você o fechar no iPhone, nada se perde: o app continua rodando e você pode tocar no próprio iPhone; o Runner abre o automatizador de novo quando precisar. Na primeira vez neste Mac ele leva alguns minutos. A chave fala só do agente: desligada, o agente não toca, e você continua vendo a tela, clicando e digitando pelo Runner. O **Espelhamento** nunca abre o automatizador, com a chave ligada ou desligada.
+O automatizador existe só para o agente e só abre com a chave **Agente pode tocar e digitar** ligada, a geral ou a da sessão. Desligada, ele não abre por nenhum motivo; ao desligar, ele sai do aparelho. A tela, o seu clique e o seu teclado não passam por ele. Na primeira vez neste Mac, abri-lo leva alguns minutos. Se você o fechar no iPhone, o app continua rodando, e o Runner o abre de novo quando o agente precisar.
 <!--/mac-->
 
 ### O que pedir
@@ -102,7 +102,7 @@ Toda sessão tem a chave **Agente pode tocar e digitar**. O ⓘ ao lado explica 
 Com a chave desligada, aparece **Só leitura**. Se o agente tentar agir, ele recebe o aviso de que não tem permissão, continua com o que é leitura e pede para você ligar a chave. O seu toque nunca depende dela.
 <!--mac-->
 
-No iPhone e no Simulador é igual: a tela e o seu toque funcionam com a chave ligada ou desligada.
+No iPhone e no Simulador é igual: a tela e o seu toque funcionam com a chave ligada ou desligada, sem abrir o automatizador.
 <!--/mac-->
 
 <!--mac-->

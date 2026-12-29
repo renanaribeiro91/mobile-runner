@@ -1,4 +1,5 @@
 import { navigatePage, readPage } from '../../../../contexts/devices/application/session/flow/page-navigation.mjs';
+import { computerAddress, deviceAddress } from '../../../../contexts/device-route/domain/shown-address.mjs';
 
 /** Where the app is and how it moves between pages. */
 export function createAppPages(core) {
@@ -16,12 +17,14 @@ export function createAppPages(core) {
       readPage({ run: pageCommand(sessionId), platform: live?.platform, url: core.sessions.coordinator.pageUrl(sessionId), serverUrl: live?.serverUrl }),
       live?.platform === 'web' ? core.window.webBridge.command(sessionId, 'Runner.pageSize', undefined, false, true).catch(() => null) : null,
     ]);
-    return { ...page, size };
+    // The device may reach this computer by another name: the person sees the project's own address, the one that also opens in their browser.
+    return { ...page, url: computerAddress(page.url, live?.serverUrl), size };
   }
   /** Back, forward, reload or a typed address. */
   async function navigateSession({ sessionId, action, url }, by) {
     const control = core.control.actingOf(sessionId, by, false);
-    return navigatePage({ run: pageCommand(sessionId), platform: core.sessions.coordinator.get(sessionId)?.platform, control, action, url });
+    const live = core.sessions.coordinator.get(sessionId);
+    return navigatePage({ run: pageCommand(sessionId), platform: live?.platform, control, action, url: deviceAddress(url, live?.serverUrl, core.sessions.coordinator.pageUrl(sessionId)) });
   }
 
   return { pageState, navigateSession };

@@ -22,6 +22,13 @@ function androidArchive(manifest, { platform, arch }, packagePath = 'cmdline-too
   return null;
 }
 
+/** The version of `packagePath` in the stable channel of the repository, or null. @param {string} manifest @param {string} packagePath */
+export function stableRevision(manifest, packagePath) {
+  const block = [...manifest.matchAll(new RegExp(`<remotePackage path="${packagePath}">([\\s\\S]*?)</remotePackage>`, 'g'))].map(match => match[1]).find(item => /<channelRef ref="channel-0"\/>/.test(item)) ?? '';
+  const revision = /<revision>([\s\S]*?)<\/revision>/.exec(block)?.[1] ?? '';
+  return ['major', 'minor', 'micro'].flatMap(part => new RegExp(`<${part}>(\\d+)</${part}>`).exec(revision)?.[1] ?? []).join('.') || null;
+}
+
 /** Bytes one sdkmanager step will download (packages already installed are skipped by it), from the repository's own sizes; undefined (never a guess) when any is missing. */
 export async function downloadTotal(packages, options, sdk) {
   const repository = options.repositoryUrl ?? ANDROID_REPOSITORY, host = { platform: options.platform ?? process.platform, arch: options.arch ?? await hostAvdArchitecture() };

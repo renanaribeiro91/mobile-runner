@@ -17,6 +17,18 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 <!--/mac-->
 | **Rede e segurança** | Acesso do projeto ao registro npm, proxy, certificado da empresa e firewall | A TI instala o certificado no computador |
 
+### Versão nova de uma ferramenta
+
+Quando sai uma versão nova de algo que você já tem, a linha continua em **Pronto** e mostra a sua versão, a nova e o botão **Atualizar**. É opcional: nada é atualizado sem o seu clique e isso não conta como pendência.
+
+O Runner confere o Android Studio, a conexão com o aparelho Android e o emulador na página oficial da Google. Sem internet, a tela só não mostra novidades. Java e Node.js ficam de fora: a versão certa é a que cada projeto pede.
+
+- **Android Studio:** feche o programa antes. As suas configurações e projetos ficam.
+- **Conexão e emulador Android:** são atualizados juntos e pedem que nenhuma sessão Android esteja rodando. Os aparelhos virtuais ficam.
+<!--mac-->
+- **Xcode:** a versão nova é conferida na App Store e o botão abre a página dele lá. Se a versão nova pede um macOS mais novo que o seu, a linha diz qual.
+<!--/mac-->
+
 ### O que cada item é
 
 Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma mostra o estado **Pronto**, **Atenção** ou **Falta** e, quando falta, a orientação.
@@ -26,7 +38,7 @@ Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma m
 | **Git** | O programa que guarda o histórico do código. | Ler as versões (branches e tags) do projeto e copiar o código. |
 | **Node.js** | O programa que roda JavaScript fora do navegador. | Rodar os scripts do projeto, como `ng serve`. A versão é a que o projeto pede. |
 | **npm** | O gerenciador de pacotes que vem com o Node.js. | Baixar as dependências. |
-| **Download das dependências (npm)** | O acesso ao servidor de onde as dependências são baixadas. | Instalar as dependências do projeto. Pode pedir token. |
+| **Download das dependências (npm)** | O acesso ao servidor de onde as dependências são baixadas. | Instalar as dependências do projeto. O token só é pedido quando o endereço é privado; fora disso, a linha fica em **Opcional**. |
 | **Espaço em disco** | Os GB livres no computador. | Guardar cópias, dependências e gravações. A recomendação é 15 GB livres. |
 | **Java** | A plataforma que o Gradle, o compilador do Android, usa. | Compilar apps Android. Cada projeto usa a versão que ele pede. |
 | **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. |
@@ -38,7 +50,7 @@ Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma m
 <!--mac-->
 | **Xcode** | O ambiente da Apple para criar apps de iPhone. | Compilar o app do iPhone. |
 | **Conta Apple no Xcode** | A sua conta Apple, pessoal ou da empresa, dentro do Xcode. | Assinar o app para um iPhone de verdade. O Simulador não pede. |
-| **CocoaPods** | O gerenciador das bibliotecas nativas do iPhone. | Preparar o projeto do iPhone. |
+| **CocoaPods** | O gerenciador das bibliotecas nativas do iPhone. | Preparar o projeto do iPhone. Não é pedido se os seus projetos usam o Swift Package Manager. |
 | **Simulador do iPhone** | Um iPhone virtual que roda no Mac. | Rodar o app sem um iPhone de verdade. |
 | **Firewall do macOS** | O bloqueio de conexões de entrada do Mac. | Deixar o iPhone e o QR alcançarem o computador. Fica em **Atenção** quando o firewall bloqueia o Runner. |
 <!--/mac-->
@@ -52,7 +64,7 @@ O estado de cada item quer dizer:
 | **Pronto** | O item está certo. | Nada. |
 | **Atenção** | O item funciona, mas tem um alerta. Não impede uma sessão. | Leia a mensagem e decida. |
 | **Falta** | O item impede rodar. | Use o botão do item. |
-| **Opcional** | O item não está no computador e não faz falta para rodar. Não entra na conta dos prontos. | Instale se for usar. |
+| **Opcional** | O item não está aqui e não faz falta para rodar. Não entra na conta dos prontos. | Instale se for usar. |
 
 O que roda em cada sistema:
 

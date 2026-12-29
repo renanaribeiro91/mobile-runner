@@ -9,7 +9,7 @@ const START = Buffer.from([0, 0, 0, 1]);
 
 function receiving(options = {}) {
   const offers = [];
-  const receiver = createAirplayReceiver({ announce: offer => { const item = { ...offer, stopped: false, stop() { item.stopped = true; } }; offers.push(item); return item; }, ...options });
+  const receiver = createAirplayReceiver({ announce: offer => { const item = { ...offer, stopped: false, stop() { item.stopped = true; } }; offers.push(item); return item; }, watchName: ({ onName }) => { onName('Mobile Runner'); return { stop() {} }; }, ...options });
   const watch = name => { const seen = { frames: [], opens: 0, ends: 0 }; const { stop } = receiver.watch(name, { onOpen: () => { seen.opens++; }, onFrame: frame => seen.frames.push(frame), onEnd: () => { seen.ends++; } }); return Object.assign(seen, { stop }); };
   return { receiver, offers, watch };
 }
@@ -28,7 +28,7 @@ test('o iPhone que escolheu este computador aparece ao vivo, e quem abre depois 
   assert.deepEqual([first.frames[1].key, Buffer.from(first.frames[1].data)], [true, Buffer.concat([START, SPS, START, PPS, START, WHOLE])]);
   assert.deepEqual([first.frames[2].key, Buffer.from(first.frames[2].data)], [false, Buffer.concat([START, CHANGE])]);
   const late = watch('iPhone da Ana');
-  assert.deepEqual(late.frames.map(({ kind, past }) => [kind, past]), [['meta', undefined], ['h264', true], ['h264', undefined]]);
+  assert.deepEqual(late.frames.map(({ kind, past }) => [kind, past]), [['meta', undefined], ['video', true], ['video', undefined]]);
   phone.leave();
   await until(() => first.ends && late.ends);
   assert.equal(offers.length, 1);
@@ -63,4 +63,16 @@ test('sair da tela por um momento não derruba o iPhone; passado o tempo, ele é
   back.stop();
   await until(() => phone.closed && offers[0].stopped);
   phone.leave();
+});
+
+test('o nome que muda na rede é anunciado de novo, e quem espera o iPhone fica sabendo', async () => {
+  let rename;
+  const { receiver, offers } = receiving({ watchName: ({ onName }) => { rename = onName; onName('Mobile Runner'); return { stop() {} }; } });
+  const told = [];
+  const { stop } = receiver.watch('iPhone', { onOpen() {}, onFrame() {}, onEnd() {}, onName: () => told.push(receiver.name) });
+  await until(() => offers.length);
+  assert.deepEqual([receiver.name, told], ['Mobile Runner', []]);
+  rename('Mobile Runner 2');
+  assert.deepEqual([offers.length, offers[0].stopped, offers[1].services[0].instance, told], [2, true, 'Mobile Runner 2', ['Mobile Runner 2']]);
+  stop(); receiver.stop();
 });

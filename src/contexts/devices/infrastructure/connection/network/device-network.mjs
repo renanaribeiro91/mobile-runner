@@ -15,7 +15,7 @@ export const sameNetwork = (address, lan) => { const mask = ipv4(lan.netmask); r
  * keeps the routes of both to their own interface, and a connection that does not say where it leaves from finds no route (proved on a real iPhone under GlobalProtect).
  * @param {string} address @param {{ address: string, netmask: string } | null} lan @param {ReturnType<typeof os.networkInterfaces>} interfaces
  */
-function sourceFor(address, lan, interfaces) {
+export function sourceFor(address, lan, interfaces) {
   if (net.isIPv4(address)) return lan && sameNetwork(address, lan) ? lan.address : undefined;
   const prefix = /^(f[cd][0-9a-f:]*?)::/i.exec(address)?.[1];
   return prefix ? Object.values(interfaces).flat().find(item => item?.family === 'IPv6' && item.address.startsWith(`${prefix}::`))?.address : undefined;

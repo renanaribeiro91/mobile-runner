@@ -19,6 +19,7 @@ validators['doctor.install'] = compile({ type: 'object', required: ['id'], prope
 }, additionalProperties: false,
   not: { required: ['id'], properties: { id: { enum: licensedIds } },
     not: { anyOf: [{ required: ['acceptLicenses'], properties: { acceptLicenses: { const: true } } }, { required: ['action'], properties: { action: { const: 'cancel' } } }] } } });
+validators['doctor.updates'] = compile({ type: 'object', properties: { fresh: { type: 'boolean' } }, additionalProperties: false });
 validators['secrets.set'] = compile({ type: 'object', required: ['scope', 'key', 'value'], properties: { scope: { type: 'string', maxLength: 128 }, key: { type: 'string', maxLength: 128 }, value: { type: 'string', minLength: 1, maxLength: 65536 } }, additionalProperties: false });
 validators['secrets.status'] = compile({ oneOf: [
   { type: 'object', required: ['scope'], properties: { scope: { type: 'string', maxLength: 128 } }, additionalProperties: false },

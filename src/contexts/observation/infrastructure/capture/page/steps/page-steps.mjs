@@ -42,7 +42,8 @@ export const stepsScript = report => `(function () {
   // What a tap changes comes at its own pace (an animation, an answer from the server): looked at three times and never again until the next tap.
   function watch() { looks.forEach(clearTimeout); before = shown(); looks = [400, 1500, 4000].map(function (ms) { return setTimeout(look, ms); }); }
   document.addEventListener('click', function (event) {
-    if (!event.isTrusted) return;
+    // The person's click on the picture of the Runner is played by the page (page-hand-script.mjs).
+    if (!event.isTrusted && !event.__runnerHand) return;
     var path = event.composedPath ? event.composedPath() : [event.target], target = path[0], el = null;
     for (var i = 0; i < path.length && !el; i++) if (path[i].matches && path[i].matches(CLICKABLE)) el = path[i];
     if (target.closest && target.closest(FIELD) && !(el && /^(button|a)$/i.test(el.tagName))) return;

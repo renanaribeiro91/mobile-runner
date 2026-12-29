@@ -7,7 +7,7 @@ import { withLoginEnv } from '../../toolchain/infrastructure/environment/login/l
 import { capacitorNeeds } from '../domain/capacitor-needs.mjs';
 import { readJavaRequirement } from '../infrastructure/native/projects/java-requirement.mjs';
 
-/** @typedef {{ java?: { major: number, max: number }, xcode?: { xcode: number } | null, teams?: string[] }} NativeNeeds */
+/** @typedef {{ java?: { major: number, max: number }, xcode?: { xcode: number } | null, teams?: string[], pods?: boolean }} NativeNeeds */
 /** @typedef {(name: string) => Promise<string | null>} Read */
 
 const xcodeProjectOf = (/** @type {any} */ manifest) => String(manifest.platforms?.ios?.workspace ?? 'ios/App/App.xcworkspace').replace(/\.xcworkspace$/, '.xcodeproj');
@@ -18,8 +18,10 @@ const xcodeProjectOf = (/** @type {any} */ manifest) => String(manifest.platform
  */
 async function nativeNeeds(manifest, platform, read) {
   if (platform === 'android') return { java: await readJavaRequirement(read, await withLoginEnv()) };
-  const [pkg, project] = await Promise.all([read('package.json'), read(`${xcodeProjectOf(manifest)}/project.pbxproj`)]);
-  return { xcode: capacitorNeeds(pkg), teams: declaredTeams(project ?? '') };
+  const xcodeProject = xcodeProjectOf(manifest), folder = path.posix.dirname(xcodeProject);
+  const [pkg, project, podfile, swiftPackages] = await Promise.all([read('package.json'), read(`${xcodeProject}/project.pbxproj`), read(`${folder}/Podfile`), read(`${folder}/CapApp-SPM/Package.swift`)]);
+  // CocoaPods is spared only when the project shows it uses Swift Package Manager: an ios/ its own scripts create says nothing yet.
+  return { xcode: capacitorNeeds(pkg), teams: declaredTeams(project ?? ''), pods: podfile !== null || swiftPackages === null };
 }
 
 /** @param {{ checkoutPath: string, manifest: any }} repository @returns {Read} */

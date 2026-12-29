@@ -8,7 +8,7 @@ const intent = { platform: 'android', device: 'avd:Pixel' };
 function setup() {
   const sessions = new Map(), off = [], answers = [];
   const devices = { listTargets: async () => [], ensureTarget: () => new Promise(resolve => answers.push(resolve)), shutdownTarget: async (_, id) => { off.push(id); } };
-  const service = createSessionDevices({ devices, emulatorDns: async () => [], phase: async () => {}, prepareControl: () => {}, sessions, whileConnected: async (entry, platform, device, work) => work() });
+  const service = createSessionDevices({ devices, emulatorDns: async () => [], persistExtra: async (entry, extra) => { entry.state = { ...entry.state, ...extra }; }, phase: async () => {}, prepareControl: () => {}, sessions, whileConnected: async (entry, platform, device, work) => work() });
   const boot = async (name, answer, asked = intent) => {
     const entry = entryOf(); sessions.set(name, entry);
     const taken = service.takeDevice(entry, asked, entry.controller.signal);

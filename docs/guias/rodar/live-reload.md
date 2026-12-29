@@ -10,7 +10,7 @@
 
 Dois termos: uma **branch** é uma linha de trabalho do Git, como `main`; um **commit** é um ponto salvo nessa linha, identificado por um código curto, como `3f9a1c2`.
 
-Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção diz ali mesmo o que roda, se precisa do Runner aberto, se a sessão é acompanhada e quais projetos ligados valem. **Desenvolver** já vem marcado.
+Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção diz numa linha o que a separa das outras. A tabela abaixo compara as três. **Desenvolver** já vem marcado.
 
 | | Desenvolver | Testar uma branch | Instalar o app |
 | --- | --- | --- | --- |
@@ -116,8 +116,8 @@ Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no compu
 
 - Android (emulador, cabo USB ou depuração sem fio): o `adb reverse` leva a porta do aparelho até o computador, num endereço seguro (`127.0.0.1`). VPN e Wi-Fi não entram no caminho.
 <!--mac-->
-- iPhone de verdade: o app chama o `127.0.0.1` do próprio iPhone, e o agente do Runner no aparelho entrega o pedido ao computador por uma conexão que o computador abriu, pelo cabo ou pelo Wi-Fi. É o `adb reverse` do iPhone: VPN e rede local não entram no caminho, e o endereço é seguro para o app (WebCrypto funciona). O agente abre mesmo com o controle do aparelho desligado.
-- iPhone de verdade quando o agente não abre (sem time de assinatura, por exemplo): o Runner usa o endereço do computador na rede local e diz no log por que o túnel não abriu. Esse endereço não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
+- iPhone de verdade: o app usa o endereço do computador na rede local, sem abrir nada no aparelho. Se essa rede não chega ao computador e **Agente pode tocar e digitar** está ligado, o automatizador leva os pedidos: o app chama o `127.0.0.1` do próprio iPhone e o Runner entrega por uma conexão que o computador abriu, pelo cabo ou pelo Wi-Fi. Com a chave desligada, o automatizador não abre e o log diz isso.
+- O endereço da rede local não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
 <!--/mac-->
 
 O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e o túnel do automatizador não abriu. No macOS e no Linux ele lê a rota de um vizinho da rede; no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).

@@ -85,9 +85,9 @@ test('Instalar o app no Android troca Iniciar sessão por Instalar no aparelho; 
       await expect(section.getByRole('group', { name: 'Instalar arquivo' })).toHaveCount(0);
       await section.getByRole('radio', { name: 'Android' }).check();
       await expect(section.getByRole('button', { name: 'Instalar no aparelho' })).toHaveCount(0);
-      await expect(section.getByTestId('summary-text')).toContainText('O app depende do Runner aberto');
+      await expect(section.getByTestId('summary-text')).toHaveText('O app precisa do Runner aberto.');
       await section.getByRole('radio', { name: 'Instalar o app' }).check();
-      await expect(section.getByTestId('summary-text')).not.toContainText('depende do Runner aberto');
+      await expect(section.getByTestId('summary-text')).not.toContainText('precisa do Runner aberto');
       const install = section.getByRole('button', { name: 'Instalar no aparelho' });
       await expect(install).toBeEnabled();
       await install.click();
@@ -288,12 +288,12 @@ test('a Nova sessão diz o que acontece antes de iniciar, em uma frase do resumo
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
       await section.getByRole('radio', { name: 'Testar uma branch' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('Roda develop no Pixel 8, sem recarga');
-      await expect(section.getByTestId('summary-text')).toContainText('console, rede e tela');
+      await expect(section.getByRole('complementary', { name: 'Resumo' })).toContainText('Pixel 8');
+      await expect(section.getByTestId('summary-text')).toHaveText('O app precisa do Runner aberto.');
       await expect(section.getByTestId('start-effect')).toHaveText('Substitui o app que já estiver no aparelho.');
       await expect(section.getByTestId('summary-text')).not.toContainText('Substitui o app');
       await section.getByRole('radio', { name: 'Desenvolver' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('com Live Reload');
+      await expect(section.getByTestId('summary-text')).toHaveText('O app precisa do Runner aberto.');
       const before = await page.evaluate(() => window.__calls.filter(call => call.channel === 'devices.list').length);
       await page.evaluate(() => { for (const listener of window.__listeners) listener({ event: 'devices.changed' }); });
       await expect.poll(() => page.evaluate(() => window.__calls.filter(call => call.channel === 'devices.list').length)).toBeGreaterThan(before);
@@ -376,7 +376,7 @@ test('no navegador, "Instalar o app" diz por que não está disponível; com vá
   await withServer(async url => {
     const { app, section } = await open(url);
     try {
-      await expect(section.getByText('Escolha Android ou iPhone para instalar um app pronto.')).toBeVisible();
+      await expect(section.getByText('Escolha Android ou iPhone.')).toBeVisible();
       await section.getByRole('radio', { name: 'Android' }).check();
       await expect(section.locator('#new-session-device option[value=""]')).toHaveText('Automático (Pixel 8)');
     } finally { await app.close(); }
@@ -562,15 +562,14 @@ test('sessão idêntica a uma em andamento: o botão vira Abrir a sessão em and
   });
 });
 
-test('o Resumo da Nova sessão usa os campos rotulados: Projeto, Código, Ambiente, Aparelho e Tipo', async () => {
+test('o Resumo da Nova sessão usa os campos rotulados: Projeto, Código, Ambiente e Aparelho', async () => {
   await withServer(async url => {
     const { app, section } = await open(url);
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
       const summary = section.getByRole('complementary', { name: 'Resumo' });
-      expect(await summary.locator('.session-identity dt').allTextContents()).toEqual(expect.arrayContaining(['Projeto', 'Ambiente', 'Tipo']));
+      expect(await summary.locator('.session-identity dt').allTextContents()).toEqual(expect.arrayContaining(['Projeto', 'Ambiente', 'Aparelho']));
       await expect(summary.locator('.session-identity')).not.toContainText('·');
-      await expect(summary.locator('.session-fact').filter({ hasText: 'Tipo' })).toContainText('Desenvolver');
     } finally { await app.close(); }
   });
 });
@@ -660,11 +659,10 @@ test('sem aparelho, Testar uma branch diz que depende do Runner e Instalar o app
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
       await section.getByRole('radio', { name: 'Testar uma branch' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('O app depende do Runner aberto.');
+      await expect(section.getByTestId('summary-text')).toHaveText('O app precisa do Runner aberto.');
       await expect(section.getByTestId('start-effect')).toHaveCount(0);
       await section.getByRole('radio', { name: 'Instalar o app' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('o Runner não instala');
-      await expect(section.getByTestId('summary-text')).not.toContainText('O app funciona sem o Runner');
+      await expect(section.getByTestId('summary-text')).toHaveText('Sem aparelho disponível: o Runner gera o app, mas não instala.');
     } finally { await app.close(); }
   });
 });

@@ -9,9 +9,9 @@ export const deviceControlCommands = core => ({
       if (payload.action === 'start') await core.mirror.phoneMirror.start(payload.deviceId); else core.mirror.phoneMirror.stop(payload.deviceId);
       return { streaming: payload.action === 'start' };
     }
-    const live = core.control.liveDevice(payload.sessionId);
+    if (payload.action === 'stop') { core.screens.stopScreen(payload.sessionId); core.screens.wantedScreens.delete(payload.sessionId); return { streaming: false }; }
+    const live = core.control.seenDevice(payload.sessionId);
     core.screens.stopScreen(payload.sessionId);
-    if (payload.action === 'stop') { core.screens.wantedScreens.delete(payload.sessionId); return { streaming: false }; }
     // Reconectar starts the control again at once: the attempt in progress is let go in the background, never waited for.
     if (payload.retry) core.control.startAgain(payload.sessionId);
     await core.screens.beginScreen(payload.sessionId, live);
@@ -27,6 +27,8 @@ export const deviceControlCommands = core => ({
     const unlit = ['android', 'ios'].includes(core.sessions.coordinator.get(payload.sessionId)?.platform) && !core.control.engaged.has(payload.sessionId);
     if (refused) result = { ...result, state: 'off', reason: 'A pessoa não deu permissão para o agente tocar e digitar nesta sessão: peça para ligar "Agente pode tocar e digitar". Ver a sessão, os logs, a rede e os prints continua liberado.' };
     else if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: 'O controle do aparelho ainda não foi usado nesta sessão: a primeira ação em device_observe ou device_act abre sozinha.' };
+    if (payload.open && by === 'person') core.control.hand.warm(payload.sessionId);
+    if (core.control.byHand(payload.sessionId, by)) result = { ...result, liveTouch: true };
     // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
     const window = payload.window ? await core.sessions.coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
     if (window) result = { ...result, window };
@@ -43,7 +45,7 @@ export const deviceControlCommands = core => ({
   'device.act': async (payload, { by }) => {
     const { sessionId, action, ...args } = payload;
     const placed = await core.control.personTouch(sessionId, by, action, args);
-    const result = await core.control.actingOf(sessionId, by).send(action, placed, { by });
+    const result = core.control.byHand(sessionId, by) ? await core.control.hand.act(sessionId, action, placed) : await core.control.actingOf(sessionId, by).send(action, placed, { by });
     core.screens.screens.get(sessionId)?.wake?.();
     return result;
   },
@@ -59,8 +61,7 @@ export const deviceControlCommands = core => ({
   },
   'device.touch': async (payload, { by }) => {
     const { sessionId, phase, x, y } = payload;
-    await core.control.personTouch(sessionId, by);
-    await core.control.controlOf(sessionId).touch({ phase, x, y });
+    await core.control.personFinger(sessionId, by, phase, x, y);
     core.screens.screens.get(sessionId)?.wake?.();
     return {};
   },

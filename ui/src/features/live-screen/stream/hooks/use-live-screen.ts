@@ -37,11 +37,12 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       if (event?.[field] !== id) return;
       if (event.kind === 'meta' && validSize(event)) {
         const dimensions = { width: event.width, height: event.height }, interactive = event.interactive === true;
+        painter.postMessage({ type: 'cut', cut: event.cut ?? null } satisfies MirrorIn);
         meta.current = { ...dimensions, interactive };
         // A picture that arrives another way (the cable plugged in) leaves nothing to be done on the device.
         note({ dimensions, interactive, guide: null });
-      } else if (event.kind === 'h264' && event.data) {
-        painter.postMessage({ type: 'h264', key: event.key === true, past: event.past === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
+      } else if (event.kind === 'video' && event.data) {
+        painter.postMessage({ type: 'video', key: event.key === true, past: event.past === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'image' && event.data) {
         painter.postMessage({ type: 'image', data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'wait' && event.text) {

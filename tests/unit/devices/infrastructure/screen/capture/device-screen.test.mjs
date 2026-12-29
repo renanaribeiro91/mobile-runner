@@ -4,13 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { androidInputText } from '../../../../../../src/contexts/devices/infrastructure/android/adb/adb-input.mjs';
 import { isBlankPng } from '../../../../../../src/contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
 import { parseWmSize } from '../../../../../../src/contexts/devices/infrastructure/screen/stream/screen-stream.mjs';
-import { codecFromSps } from '../../../../../../ui/src/features/live-screen/stream/model/annexb.ts';
+import { codecOf } from '../../../../../../ui/src/features/live-screen/stream/model/annexb.ts';
 
 const nal = (type, ...body) => [0, 0, 0, 1, type, ...body];
 
-test('codecFromSps ignora NAL que não é SPS', () => {
-  assert.equal(codecFromSps(Uint8Array.from(nal(0x65, 1, 2, 3))), null);
-  assert.equal(codecFromSps(Uint8Array.from([0, 0, 1, 0x67, 0x64, 0x00, 0x1f])), 'avc1.64001f');
+test('codecOf ignora NAL que não é SPS', () => {
+  assert.equal(codecOf(Uint8Array.from(nal(0x65, 1, 2, 3))), null);
+  assert.equal(codecOf(Uint8Array.from([0, 0, 1, 0x67, 0x64, 0x00, 0x1f])), 'avc1.64001f');
+});
+
+test('codecOf reconhece o vídeo do iPhone (HEVC) pelo que ele mesmo diz', async () => {
+  assert.match(codecOf(await readFile('tests/fixtures/screen/iphone-em-pe.hevc')), /^hev1\.1\.6\.L\d+\.90$/);
 });
 
 test('wm size prefere o override, que é o que o input usa', () => {

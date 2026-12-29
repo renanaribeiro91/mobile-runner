@@ -5,7 +5,7 @@ import { createIosScreenSources } from '../../../../../../src/entrypoints/core/d
 test('a tela do Simulador vem dele mesmo desde o começo, com o controle ainda abrindo', () => {
   const asked = [], stream = { stop() {} }, emit = () => {};
   const { open } = createIosScreenSources({
-    control: { prepareControl: (...args) => asked.push(['prepara', ...args]), controlNow: () => ({ state: 'preparing' }), controls: { screenOf: () => { throw new Error('não espera o controle'); } } },
+    control: { hand: { warm() {} }, prepareControl: (...args) => asked.push(['prepara', ...args]), controlNow: () => ({ state: 'preparing' }), controls: { screenOf: () => { throw new Error('não espera o controle'); } } },
     simulators: { shows: () => true, show: (...args) => { asked.push(['mostra', ...args]); return stream; } },
   });
   const device = '11111111-2222-4333-8444-555555555555';

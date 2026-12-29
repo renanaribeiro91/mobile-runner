@@ -45,7 +45,7 @@ test('o aparelho escolhido continua escolhido ao mudar ambiente, receber catalog
     await section.getByRole('radio', { name: 'iPhone' }).check();
     await expect(select).toHaveValue(phone.id);
     await expect(select.locator('optgroup').first()).toHaveAttribute('label', 'iPhone de verdade');
-    await expect(section.getByTestId('summary-text')).toContainText('iPhone de testes');
+    await expect(section.getByRole('complementary', { name: 'Resumo' })).toContainText('iPhone de testes');
     // A lista relida sem o iPhone (travado, em outra rede): a escolha fica, dita como indisponível; nunca vira outro aparelho.
     await page.evaluate(simulator => { window.__devices = [simulator]; }, simulator);
     await emit('devices.changed');

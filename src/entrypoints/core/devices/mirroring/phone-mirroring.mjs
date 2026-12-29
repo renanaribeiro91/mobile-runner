@@ -18,12 +18,13 @@ import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 /** Phones shown on the Mirroring tab, with no session. */
 export function createPhoneMirroring(core) {
   /** A real iPhone as this computer sees it now: its name and whether it is on the cable. */
-  const iphoneNow = async id => (await connectedPhones('ios')).find(phone => phone.id === id && phone.state === 'ATTACHED');
+  const iphonesNow = async () => (await connectedPhones('ios')).map(phone => ({ ...phone, direct: core.iphones.offered(phone) }));
+  const iphoneNow = async id => (await iphonesNow()).find(phone => phone.id === id && phone.state === 'ATTACHED');
   /** The picture of an iPhone (PNG), by the cable or over Wi-Fi, with nothing opened on it. */
   async function iphonePicture(id) {
     const phone = await iphoneNow(id);
     requireCondition(phone, 'DEVICE_UNREACHABLE');
-    return iphoneView(phone) === 'cable' ? captureCable(phone.name) : captureWifi(id);
+    return phone.connection === 'usb' ? captureCable(phone.name) : captureWifi(id);
   }
   /** One for the sessions and this page: an iPhone that chose this computer is shown in both. */
   const receiver = createAirplayReceiver();
@@ -31,7 +32,7 @@ export function createPhoneMirroring(core) {
   const phoneMirror = createPhoneMirror({
     list: async how => {
       // One platform whose tool fails never hides the phones of the other.
-      const looks = await Promise.allSettled([connectedPhones('android', how), connectedPhones('ios')]);
+      const looks = await Promise.allSettled([connectedPhones('android', how), iphonesNow()]);
       const failed = looks.filter(look => look.status === 'rejected');
       if (failed.length === looks.length) throw failed[0].reason;
       const [android, ios] = looks.map(look => look.status === 'fulfilled' ? look.value : []);
@@ -42,6 +43,7 @@ export function createPhoneMirroring(core) {
     },
     reach: async id => reconnectWireless(await androidTool('adb'), id),
     androidStream: (id, emit) => startScreenStream('android', id, emit),
+    directStream: (id, emit) => core.iphones.show(id, emit),
     cableStream: (name, emit) => startCableScreen({ name, emit }),
     wifiStream: ({ name }, emit) => showWifiIphone({ name, receiver, emit }),
     post: (deviceId, frame) => core.window.emit('device.screen', { deviceId, ...frame }),

@@ -48,6 +48,9 @@ export function sdkItem(sdks) {
   return { id: 'sdk', status: 'missing', code: 'PREREQ_MISSING', message: sdks.some(sdk => sdk.home) ? 'O Android SDK está incompleto.' : 'O Android SDK não foi encontrado.', fix: macFix('sdk') };
 }
 
+/** CocoaPods that is not here is only owed when some iPhone project uses it, or when there is none yet to say. @param {{ status: string }} item @param {{ pods?: boolean }[]} projects */
+export const cocoapodsItem = (item, projects) => item.status !== 'ok' && projects.length && projects.every(project => project.pods === false) ? null : item;
+
 /** Android Studio is offered, never owed: the apps build and run without it. */
 export async function androidStudioItem(find = findAndroidStudio, { platform = process.platform, arch = process.arch } = {}) {
   const own = { id: 'android-studio', fix: fixes['android-studio'] };

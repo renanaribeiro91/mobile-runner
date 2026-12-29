@@ -2,15 +2,16 @@
 import net from 'node:net';
 import { announceServices } from '../../../connection/network/mdns-announcer.mjs';
 import { receiverIdentity, servicesOf } from '../identity/airplay-identity.mjs';
+import { watchReceiverName } from '../identity/airplay-name.mjs';
 import { serveAirplay } from '../protocol/airplay-connection.mjs';
 import { LINGER_MS, MAX_KEPT } from './airplay-receiver.constants.mjs';
 
 /** @typedef {{ key: boolean, data: Uint8Array }} Picture */
-/** @typedef {{ onOpen: () => void, onFrame: (frame: any) => void, onEnd: () => void }} Viewer */
+/** @typedef {{ onOpen: () => void, onFrame: (frame: any) => void, onEnd: () => void, onName?: () => void }} Viewer */
 /** @typedef {{ viewers: Set<Viewer>, leave?: () => void, size?: { width: number, height: number }, kept: Picture[], bytes: number, complete: boolean, timer?: ReturnType<typeof setTimeout> }} Line */
 
 const tidy = (/** @type {string} */ name) => name.normalize();
-const frameOf = (/** @type {Picture} */ picture) => ({ kind: 'h264', ...picture });
+const frameOf = (/** @type {Picture} */ picture) => ({ kind: 'video', ...picture });
 const empty = () => ({ kept: [], bytes: 0, complete: false });
 
 /**
@@ -18,8 +19,8 @@ const empty = () => ({ kept: [], bytes: 0, complete: false });
  * the person gave it, only while its screen was asked for, and every place that shows it gets the same video.
  * shortcut: two iPhones with the same name share one place, because the name is all both sides know; the person renames one.
  */
-export function createAirplayReceiver({ identity = receiverIdentity, serve = serveAirplay, announce = announceServices, lingerMs = LINGER_MS } = {}) {
-  const me = identity();
+export function createAirplayReceiver({ identity = receiverIdentity, serve = serveAirplay, announce = announceServices, watchName = watchReceiverName, lingerMs = LINGER_MS } = {}) {
+  let me = identity();
   /** @type {Map<string, Line>} */
   const lines = new Map();
   /** @type {{ server: net.Server, stop: () => void } | undefined} */
@@ -54,11 +55,19 @@ export function createAirplayReceiver({ identity = receiverIdentity, serve = ser
     const server = net.createServer(socket => { const { leave } = serve({ socket, identity: me, admit: phone => admit(phone, () => leave()) }); });
     /** @type {{ stop: () => void } | undefined} */
     let told;
-    const mine = open = { server, stop() { told?.stop(); server.close(); if (open === mine) open = undefined; } };
+    /** @type {{ stop: () => void } | undefined} */
+    let named;
+    const mine = open = { server, stop() { named?.stop(); told?.stop(); server.close(); if (open === mine) open = undefined; } };
     server.on('error', () => mine.stop());
     // Every address of this computer: the one of the Wi-Fi may change while the phone is shown.
     server.listen(0, '0.0.0.0', () => {
-      if (open === mine) told = announce({ services: Object.values(servicesOf(me)), host: `mobile-runner-${me.mac.replaceAll(':', '').toLowerCase()}`, port: /** @type {net.AddressInfo} */ (server.address()).port });
+      if (open === mine) named = watchName({ mac: me.mac, onName: name => {
+        const changed = me.name !== name;
+        me = { ...me, name };
+        told?.stop();
+        told = announce({ services: Object.values(servicesOf(me)), host: `mobile-runner-${me.mac.replaceAll(':', '').toLowerCase()}`, port: /** @type {net.AddressInfo} */ (server.address()).port });
+        if (changed) for (const line of lines.values()) for (const viewer of line.viewers) viewer.onName?.();
+      } });
     });
     server.unref();
   }
@@ -73,7 +82,7 @@ export function createAirplayReceiver({ identity = receiverIdentity, serve = ser
 
   return {
     /** The name the person picks on the iPhone. */
-    name: me.name,
+    get name() { return me.name; },
     /** Shows the iPhone of this name from the moment it connects, now or later; one already connected is shown at once. @param {string} phone @param {Viewer} viewer @returns {{ stop: () => void }} */
     watch(phone, viewer) {
       const name = tidy(phone);

@@ -100,7 +100,7 @@ export function createSessionCoordinator({
   const { persist, setState, persistExtra, runnerNote, phase, endPhase, stepToolCause } = createJournal({ onChange, root });
   const { routeKnown, routeUnresolved, emulatorDns, closeEmulatorDns } = createHostRouting({ devices, root, runnerNote, startDns, startRoute });
   const { present, whileConnected } = createDeviceAway({ devices, phase, awayPollMs });
-  const { bootDeviceEarly, takeDevice, settleDeviceBoot, releaseDevices } = createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected });
+  const { bootDeviceEarly, takeDevice, settleDeviceBoot, releaseDevices } = createSessionDevices({ devices, emulatorDns, persistExtra, phase, prepareControl, sessions, whileConnected });
   const { installOptions, noteInstall, removeInstalledApp } = createSessionApp({ confirmReplace, devices, phase, root, sessions });
   const { checkScreen, reportAppStatus, reverse, deviceBack, notePage, watchLateFirstScreen } = createAppWatch({ devices, firstScreenLimitMs, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck });
   const { watchDeviceReach } = createDeviceReach({ canTunnel: Boolean(openIosReverse), deviceHost, deviceReachMs, hostResolves });

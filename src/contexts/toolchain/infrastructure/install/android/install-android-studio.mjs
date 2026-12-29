@@ -5,7 +5,7 @@ import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { hostAvdArchitecture } from '../../android/android-sdk.mjs';
-import { androidStudioPlaces, findAndroidStudio } from '../../android/android-studio.mjs';
+import { androidStudioPlaces, findAndroidStudio, studioIsReplaceable } from '../../android/android-studio.mjs';
 import { forgetJdkChoices } from '../../java/jdk.mjs';
 import { toolchainRoot } from '../../environment/tools/toolchains.mjs';
 import { done, installArchive } from '../common/archive/install-archive.mjs';
@@ -46,6 +46,13 @@ async function placeFromDmg(image, destination, { root, run, signal }) {
   }
 }
 
+/** Replacing a program that is open would take it from under the work in it. Windows has its own installer, which handles that. */
+async function assertStudioClosed(place, { platform, run }) {
+  if (platform === 'win32') return;
+  const { stdout } = await run('/bin/ps', ['-Ao', 'command='], { timeout: 15000, maxBuffer: 16 * 1024 * 1024 });
+  requireCondition(!stdout.split('\n').some(line => line.startsWith(`${place}/`)), 'TOOL_IS_OPEN');
+}
+
 /** Without a menu entry the person would not find what was installed. */
 async function linuxMenuEntry(destination, home) {
   const folder = path.join(home, '.local/share/applications');
@@ -53,26 +60,33 @@ async function linuxMenuEntry(destination, home) {
   await writeFile(path.join(folder, 'android-studio.desktop'), `[Desktop Entry]\nType=Application\nName=Android Studio\nExec="${path.join(destination, 'bin/studio')}" %f\nIcon=${path.join(destination, 'bin/studio.svg')}\nCategories=Development;IDE;\nTerminal=false\nStartupWMClass=jetbrains-studio\n`);
 }
 
-/** Installs Android Studio the way each system expects: winget on Windows, Google's own file, checked, on the Mac and on Linux. One that is already here is never touched. */
+/** Installs Android Studio the way each system expects: winget on Windows, Google's own file, checked, on the Mac and on Linux. One that is already here is only replaced with `update`, where it is, and never while it is open. */
 export async function installAndroidStudio(options = {}) {
   const platform = options.platform ?? process.platform, home = options.home ?? os.homedir(), places = options.places ?? androidStudioPlaces({ platform, home });
   const result = { id: 'android-studio' };
-  if (await findAndroidStudio({ platform, places })) { done(options); return result; }
+  const here = await findAndroidStudio({ platform, places });
+  if (here && !options.update) { done(options); return result; }
+  if (here) {
+    requireCondition(studioIsReplaceable(here, { platform, places }), 'TOOLCHAIN_UNSUPPORTED');
+    await assertStudioClosed(here, { platform, run: options.run ?? exec });
+  }
   if (platform === 'win32') await (options.system ?? installSystemPackage)('android-studio', options);
   else {
     const root = options.root ?? toolchainRoot;
     const { url, expectedHex } = studioDownload(await fetchText(options.pageUrl ?? PAGE, await requestContext(options)), { platform, arch: options.arch ?? await hostAvdArchitecture({ platform }) });
     const download = { url, expectedHex, root, options, maxBytes: MAX_DOWNLOAD_BYTES, attempts: DOWNLOAD_ATTEMPTS };
     if (platform === 'darwin') {
-      const destination = await macDestination(places);
+      const destination = here ?? await macDestination(places);
       await withDownload({ ...download, suffix: '.dmg' }, async image => {
         try { options.onProgress?.({ step: 'extract' }); } catch {}
+        // The download takes minutes: it may have been opened meanwhile.
+        if (here) await assertStudioClosed(here, { platform, run: options.run ?? exec });
         await placeFromDmg(image, destination, { root, run: options.run ?? exec, signal: options.signal });
       });
     } else {
       const destination = places[0];
       // A folder of the person's with this name and no Android Studio in it is theirs: it is not replaced.
-      requireCondition(!await lstat(destination).then(() => true, () => false), 'TOOLCHAIN_INSTALL_FAILED');
+      requireCondition(here === destination || !await lstat(destination).then(() => true, () => false), 'TOOLCHAIN_INSTALL_FAILED');
       await installArchive({ ...download, entry: 'android-studio', lock: 'android-studio', maxExtractedBytes: MAX_EXTRACTED_BYTES, extractTimeoutMs: COPY_TIMEOUT_MS, place: extracted => swapInFolder(extracted, destination) });
       await linuxMenuEntry(destination, home);
     }

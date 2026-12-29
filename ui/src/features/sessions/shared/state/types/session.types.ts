@@ -29,7 +29,7 @@ export type Session = {
   liveReload?: { state: 'CONFIGURED' | 'ACTIVE' | 'UNAVAILABLE' | 'FAILED'; code?: string; action?: 'restart' };
   deviceRequests?: number;
   deviceLastRequestAt?: number;
-  screen?: 'interactive';
+  screen?: 'interactive' | 'preview';
   emulator?: boolean;
   simulator?: boolean;
   artifact?: { name: string; kind: string; sha256: string; bytes: number; appId: string | null; signature: string };

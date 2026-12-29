@@ -44,6 +44,7 @@
   "devices.watch",
   "doctor.install",
   "doctor.run",
+  "doctor.updates",
   "files.pick",
   "files.reveal",
   "git.branches",
@@ -1532,6 +1533,9 @@
       "android-sdk",
       "android-cmdline-tools",
       "android-emulator",
+      "android-sdk-update",
+      "android-studio-update",
+      "xcode-update",
       "cocoapods",
       "ios-simulator-runtime",
       "xcode",
@@ -1577,6 +1581,8 @@
       "enum": [
        "android-sdk",
        "android-emulator",
+       "android-sdk-update",
+       "android-studio-update",
        "android-studio"
       ]
      }
@@ -1609,6 +1615,15 @@
   },
   "doctor.run": {
    "type": "object",
+   "additionalProperties": false
+  },
+  "doctor.updates": {
+   "type": "object",
+   "properties": {
+    "fresh": {
+     "type": "boolean"
+    }
+   },
    "additionalProperties": false
   },
   "files.pick": {
@@ -3944,6 +3959,9 @@
       "android-sdk",
       "android-cmdline-tools",
       "android-emulator",
+      "android-sdk-update",
+      "android-studio-update",
+      "xcode-update",
       "cocoapods",
       "ios-simulator-runtime",
       "xcode",
@@ -5380,6 +5398,7 @@
   "devices.watch": 300000,
   "doctor.install": 300000,
   "doctor.run": 300000,
+  "doctor.updates": 300000,
   "files.pick": 300000,
   "files.reveal": 300000,
   "git.branches": 300000,
@@ -8002,7 +8021,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple). Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles e o android-studio precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
+   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple); e atualiza, só a pedido da pessoa, o que o prerequisites_check trouxe em updates: xcode-update (abre a App Store), android-sdk-update, android-studio-update. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles, o android-studio, o android-sdk-update e o android-studio-update precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -8015,6 +8034,9 @@
        "android-sdk",
        "android-cmdline-tools",
        "android-emulator",
+       "android-sdk-update",
+       "android-studio-update",
+       "xcode-update",
        "cocoapods",
        "ios-simulator-runtime",
        "xcode",
@@ -8053,7 +8075,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Confere as ferramentas da máquina (Git, Java, Android SDK, emulador e Android Studio, Xcode e a conta Apple nele, CocoaPods, simulador do iPhone, disco, rede), também contra o que cada projeto cadastrado pede (versão do Java e do Xcode, equipe Apple), e devolve só o que falta ou pede atenção, com a causa e a ação; optional marca o que é opcional. install (com version, quando vier) é o que passar ao prerequisite_install. O Node de cada projeto aparece em session_plan.",
+   "description": "Confere as ferramentas da máquina (Git, Java, Android SDK, emulador e Android Studio, Xcode e a conta Apple nele, CocoaPods, simulador do iPhone, disco, rede), também contra o que cada projeto cadastrado pede (versão do Java e do Xcode, equipe Apple), e devolve só o que falta ou pede atenção, com a causa e a ação; optional marca o que é opcional. updates lista as versões novas do que já está instalado: só avise, e atualize se a pessoa pedir. install (com version, quando vier) é o que passar ao prerequisite_install. O Node de cada projeto aparece em session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {

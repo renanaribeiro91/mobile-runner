@@ -626,3 +626,17 @@ test('parar enquanto o agente guardado é retomado o devolve à espera, sem deix
   await releaseParkedAgents();
   assert.ok(await until(() => !alive(pid), 10000), 'continuou na fila, então o fim do Runner o encerra');
 });
+
+test('sem a permissão do agente nada abre o automatizador: nem o toque, nem a tela, nem a rede; com ela, abre', async () => {
+  let allowed = false;
+  const opened = [];
+  const wda = createWdaManager({ udid: 'x', allowed: () => allowed, device: async () => { opened.push('aparelho'); throw new Error('basta ter tentado'); }, install: async () => { opened.push('fonte'); throw new Error('basta ter tentado'); }, xcodebuild: '/usr/bin/false', xcrun: '/usr/bin/false', waitMs: 20 });
+  wda.warm();
+  const refused = { details: { reason: /Agente pode tocar e digitar está desligada/ } };
+  for (const ask of [() => wda.ready(), () => wda.screen(), () => wda.relay()]) await assert.rejects(ask, error => refused.details.reason.test(error.details.reason));
+  assert.deepEqual([opened, wda.state()], [[], 'idle']);
+  allowed = true;
+  wda.warm();
+  assert.equal(await until(() => opened.length > 0, 5000), true);
+  await wda.stop();
+});

@@ -28,9 +28,10 @@ setInterval(() => {
   const order = JSON.parse(readFileSync(process.env.MR_TEST_ORDER, 'utf8')); unlinkSync(process.env.MR_TEST_ORDER);
   if (order.lost) send(order.lost, { kind: 'lost', text: order.text });
   if (order.end) send(order.end, { kind: 'end', reason: 'DEVICE_STREAM_ENDED' });
+  if (order.meta) send(order.on, { kind: 'meta', interactive: false, ...order.meta });
   if (order.picture) picture(order.picture, order.turned);
   if (order.guide !== undefined) send(order.on, { kind: 'hint', guide: order.guide });
-  if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'h264', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
+  if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'video', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
   if (order.chosen) event('mirror.chosen', order.chosen);
   if (order.nearby) nearby = order.nearby;
   if (order.task) event('window.task', order.task);
@@ -59,7 +60,7 @@ async function start(phones) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-mirror-')));
   const file = name => path.join(dataDir, name);
   await writeFile(file('core.mjs'), fakeCore); await writeFile(file('calls.jsonl'), '');
-  await writeFile(file('fixture.json'), JSON.stringify({ phones, guide: airplaySteps('Mobile Runner (mac)'), sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390], segundo: [180, 390], espera: [180, 390] },
+  await writeFile(file('fixture.json'), JSON.stringify({ phones, guide: airplaySteps('Mobile Runner'), sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390], segundo: [180, 390], espera: [180, 390] },
     png: { galaxy: png(180, 390, RED), pixel: png(200, 400, BLUE), iphone: png(180, 390, BLUE), segundo: png(180, 390, RED), espera: png(180, 390, RED) }, turned: { galaxy: png(390, 180, RED), pixel: png(400, 200, BLUE) } }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
@@ -302,7 +303,7 @@ test('sem cabo, o iPhone é esperado sem botão; escolhido nele, a tela entra so
     await expect(list.getByText('Toque em Espelhar Tela.')).toBeHidden();
     if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-fechada.png` });
     await list.getByText('Ver o iPhone sem cabo').click();
-    await expect(list.locator('details[open]').getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
+    await expect(list.locator('details[open]').getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner.']);
     await expect.poll(async () => (await runner.calls('mirror.expect')).at(-1)?.on).toBe(true);
     if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-lista.png` });
     await runner.order({ chosen: { deviceId: 'espera', on: true } });
@@ -313,7 +314,7 @@ test('sem cabo, o iPhone é esperado sem botão; escolhido nele, a tela entra so
     await expect(tile).toContainText('Ao vivo');
     await expect.poll(() => middle(tile.locator('canvas'))).toEqual('azul');
     await expect(page.getByTestId('live-guide')).toHaveCount(0);
-    await runner.order({ on: 'espera', guide: airplaySteps('Mobile Runner (mac)') });
+    await runner.order({ on: 'espera', guide: airplaySteps('Mobile Runner') });
     await expect(tile).toContainText('Esperando o iPhone');
     await expect(tile.getByRole('listitem')).toHaveCount(3);
     // The cable plugged in brings the picture with no word from the phone: the steps leave with it.
@@ -330,5 +331,29 @@ test('sem cabo, o iPhone é esperado sem botão; escolhido nele, a tela entra so
     await tile.getByRole('button', { name: 'Remover' }).click();
     await runner.order({ chosen: { deviceId: 'espera', on: false } });
     await expect(button).toHaveCount(0);
+  } finally { await runner.close(); }
+});
+
+/** The colors of two points of what the screen shows, as shares of it. */
+const colors = (canvas, points) => canvas.evaluate((node, wanted) => wanted.map(([x, y]) => { const at = new OffscreenCanvas(1, 1).getContext('2d'); at.drawImage(node, Math.floor(node.width * x), Math.floor(node.height * y), 1, 1, 0, 0, 1, 1); const [red, green, blue] = at.getImageData(0, 0, 1, 1).data; return red + green + blue < 60 ? 'preto' : red > blue ? 'vermelho' : 'azul'; }), points);
+
+test('o iPhone que oferece a própria tela abre com um clique, sem cabo e sem passos, inteiro e na posição em que está', async () => {
+  test.setTimeout(60000);
+  const runner = await start([{ ...IPHONE, id: 'espera', connection: 'wifi', direct: true }]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await expect(page.locator('.mirror-add')).not.toContainText('Espelhar Tela');
+    await page.getByRole('button', { name: 'Espelhar iPhone de Bia' }).click();
+    const tile = runner.tile('iPhone de Bia'), canvas = tile.locator('canvas');
+    await expect.poll(async () => (await runner.calls('device.stream')).length).toBe(1);
+    const video = [{ key: true, data: (await readFile('tests/fixtures/screen/iphone-em-pe.hevc')).toString('base64') }];
+    await runner.order({ on: 'espera', meta: { width: 160, height: 320, cut: { width: 160, height: 320, turn: 0 } }, video });
+    await expect(tile).toContainText('Ao vivo');
+    await expect.poll(() => canvas.evaluate(node => [node.width, node.height])).toEqual([160, 320]);
+    expect(await colors(canvas, [[0.5, 0.1], [0.95, 0.95]])).toEqual(['vermelho', 'azul']);
+    await runner.order({ on: 'espera', meta: { width: 320, height: 160, cut: { width: 160, height: 320, turn: 90 } }, video });
+    await expect.poll(() => canvas.evaluate(node => [node.width, node.height])).toEqual([320, 160]);
+    expect(await colors(canvas, [[0.9, 0.5], [0.1, 0.5]])).toEqual(['vermelho', 'azul']);
   } finally { await runner.close(); }
 });

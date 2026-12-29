@@ -325,6 +325,8 @@ export const errorMessages = {
   JAVA_SLOW: "O Java demorou para responder. Verifique de novo em instantes; se repetir, confira se o antivírus está examinando o Java.",
   UNZIP_REQUIRED: "Falta o unzip para descompactar as ferramentas. Instale o unzip pelo gerenciador de pacotes e verifique de novo.",
   SYSTEM_INSTALLER_MISSING: "Este sistema não tem um instalador que o Runner possa usar para esta ferramenta. Instale-a pelo gerenciador de pacotes (ou baixe do site oficial) e verifique de novo.",
+  ANDROID_SESSION_RUNNING: "Há uma sessão Android em andamento e ela usa esta ferramenta. Pare a sessão e clique em Atualizar de novo.",
+  TOOL_IS_OPEN: "O programa está aberto. Salve o que estiver fazendo, feche-o e clique em Atualizar de novo.",
   TOOLCHAIN_INSTALL_FAILED: "Não foi possível instalar a ferramenta. Confira a rede e tente de novo.",
   // Outro projeto
   ENDPOINT_AUDIENCE_INVALID: "O destino do endereço (aparelho, emulador ou rede) é inválido. Atualize o Runner; se repetir, reporte o problema.",

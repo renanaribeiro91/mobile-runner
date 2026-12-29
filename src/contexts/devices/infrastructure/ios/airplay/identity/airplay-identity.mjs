@@ -1,18 +1,11 @@
 // @ts-check
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import os from 'node:os';
-import { DISPLAY, DISPLAY_ID, FEATURES, FPS, MODEL, NAME_BYTES, PRODUCT, PRODUCT_ID, VERSION } from './airplay-identity.constants.mjs';
+import { DISPLAY, DISPLAY_ID, FEATURES, FPS, MODEL, PRODUCT, PRODUCT_ID, VERSION } from './airplay-identity.constants.mjs';
 
 /** An Ed25519 private key in PKCS #8 is this and its 32 bytes. */
 const PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');
 const digest = (/** @type {string} */ text) => createHash('sha256').update(text).digest();
-
-/** The name shown in the iPhone's list: the product and this computer, so two people on one Wi-Fi tell theirs apart. @param {string} hostname */
-export function receiverName(hostname) {
-  let name = `${PRODUCT} (${hostname.replace(/\.(local|lan|home)$/i, '').replaceAll('.', '-')})`;
-  while (Buffer.byteLength(name) > NAME_BYTES) name = `${[...name].slice(0, -2).join('')})`;
-  return name;
-}
 
 /** @typedef {{ name: string, mac: string, privateKey: import('node:crypto').KeyObject, publicKey: Buffer }} Identity */
 
@@ -23,7 +16,7 @@ export function receiverIdentity({ hostname = os.hostname(), user = os.userInfo(
   const mac = [(id[0] & 0xfc) | 2, ...id.subarray(1, 6)].map(byte => byte.toString(16).padStart(2, '0').toUpperCase()).join(':');
   const privateKey = createPrivateKey({ key: Buffer.concat([PKCS8, digest(`key\n${mac}`)]), format: 'der', type: 'pkcs8' });
   const publicKey = createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32);
-  return { name: receiverName(hostname), mac, privateKey, publicKey };
+  return { name: PRODUCT, mac, privateKey, publicKey };
 }
 
 const features = `0x${FEATURES.toString(16).toUpperCase()},0x0`;

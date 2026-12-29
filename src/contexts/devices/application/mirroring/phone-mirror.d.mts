@@ -7,6 +7,7 @@ export type Shown = { phone: Phone, stopped: boolean, finish?: (ending: Ending) 
 export type MirrorSources = {
   list: (how?: { look?: boolean }) => Promise<Phone[]>,
   androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>,
+  directStream: (id: string, emit: (frame: any) => void) => Stream,
   cableStream: (name: string, emit: (frame: any) => void) => Stream,
   wifiStream: (phone: { id: string, name: string }, emit: (frame: any) => void) => Stream,
   post: (id: string, frame: any) => void,

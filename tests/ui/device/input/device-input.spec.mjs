@@ -229,7 +229,7 @@ test('quando a transmissão da tela termina, Reconectar abre a tela de novo', as
   } finally { await runner.close(); }
 });
 
-test('um toque que espera o controle ficar pronto mostra "Preparando o toque…" e é entregue quando pronto', async () => {
+test('um toque que demora a chegar mostra "Enviando o toque…" e é entregue uma vez só', async () => {
   const runner = await start({ actDelay: 1800 });
   try {
     const { page } = runner;
@@ -238,8 +238,8 @@ test('um toque que espera o controle ficar pronto mostra "Preparando o toque…"
     await page.waitForTimeout(600);
     const box = await screen.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByText('Preparando o toque…')).toBeVisible();
-    await expect(page.getByText('Preparando o toque…')).toBeHidden({ timeout: 5000 });
+    await expect(page.getByText('Enviando o toque…')).toBeVisible();
+    await expect(page.getByText('Enviando o toque…')).toBeHidden({ timeout: 5000 });
     expect((await runner.received()).filter(call => call.channel === 'device.act')).toHaveLength(1);
   } finally { await runner.close(); }
 });

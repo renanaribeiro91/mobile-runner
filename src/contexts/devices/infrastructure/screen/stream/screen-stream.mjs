@@ -28,7 +28,7 @@ const turned = (screen, video) => (screen.width > screen.height) === (video.widt
 /**
  * Live Android screen for the Runner window: H.264 from the server the Runner puts on the phone for touch (scrcpy's), one whole picture at a time. It is the only home of keeping that video alive:
  * a connection that drops is opened again and the video goes on, one that fell behind starts again lighter and goes back up when it can, the phone's Wi-Fi is kept awake, and a phone that went silent is asked whether it is still there. iPhone and Simulator have their own sources.
- * `emit` receives { kind: 'meta'|'h264'|'end', ... }; the returned stop() is idempotent.
+ * `emit` receives { kind: 'meta'|'video'|'end', ... }; the returned stop() is idempotent.
  * @param {string} platform @param {string} device @param {(frame: any) => void} emit
  * @param {{ exec?: typeof run, start?: typeof spawn, tool?: typeof androidTool, connect?: typeof net.connect, server?: typeof vendoredServer, now?: () => number }} [deps]
  */
@@ -51,13 +51,13 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
     const read = createVideoPackets({
       onSize: found => {
         video = found;
-        void size.then(screen => { if (!stopped && video === found) emit({ kind: 'meta', ...turned(screen, found), video: found, codec: 'h264', interactive: true }); }, () => end());
+        void size.then(screen => { if (!stopped && video === found) emit({ kind: 'meta', ...turned(screen, found), video: found, codec: 'video', interactive: true }); }, () => end());
       },
       onPicture: ({ key, at, data }) => {
         // The rest of the queue that ended this video says nothing new.
         if (stopped || ended) return;
         first ||= now();
-        emit({ kind: 'h264', key, data });
+        emit({ kind: 'video', key, data });
         const took = now() - at;
         quickest = Math.min(quickest, took);
         lateSince = took - quickest > LATE_MS ? lateSince || now() : 0;

@@ -33,7 +33,7 @@ O Live Reload não se instala: ele só existe durante uma sessão ([Live Reload 
 
 ### Instalar de uma branch
 
-1. Em **Nova sessão**, escolha o projeto e a **Plataforma** **Android**. Em **O que você quer fazer**, escolha **Instalar o app** e, em **Origem**, **De uma branch**. Em **Detalhes**, escolha a **Branch ou tag** e o **Ambiente**. Resultado esperado: o campo **Aparelho** aparece, e o **Resumo** diz que o app é gerado e instalado no aparelho, sem sessão, e que funciona sem o Runner.
+1. Em **Nova sessão**, escolha o projeto e a **Plataforma** **Android**. Em **O que você quer fazer**, escolha **Instalar o app** e, em **Origem**, **De uma branch**. Em **Detalhes**, escolha a **Branch ou tag** e o **Ambiente**. Resultado esperado: o campo **Aparelho** aparece, e o **Resumo** mostra o código, o ambiente e o aparelho que vai receber o app.
 2. Escolha o **Aparelho** e clique em **Instalar no aparelho**. Resultado esperado: o Runner faz o mesmo plano, compilação e instalação de uma sessão, apaga a cópia de trabalho e não deixa sessão aberta; o aviso abaixo do botão mostra o andamento.
 3. Espere o fim. Resultado esperado: aparece o aviso com o nome do app e do aparelho, terminado em “Funciona sem o Runner.”
 

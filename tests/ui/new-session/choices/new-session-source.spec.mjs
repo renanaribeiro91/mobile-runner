@@ -73,7 +73,7 @@ test('Testar uma branch: branch atual escolhida, busca, SHA colado e a linha da 
 
     await section.getByRole('radio', { name: 'Desenvolver' }).check();
     await expect(section.getByRole('combobox', { name: 'Branch ou tag' })).toHaveCount(0);
-    await expect(section.getByTestId('summary-text')).toContainText('cada alteração salva aparece na hora');
+    await expect(section.getByTestId('summary-text')).toBeEmpty();
     await expect(section.getByText('feat/login · última alteração “ajusta o login” · há 2 h · ainda não enviada')).toBeVisible();
 
     await section.locator('.start-bar button').click();
@@ -163,7 +163,7 @@ test('Live Reload conta as alterações sem commit; Branch mostra o commit que o
   } finally { await app?.close(); await server.close(); }
 });
 
-test('Resumo: a tag de tipo fica alinhada com os outros campos, cada rótulo em cima do seu valor', async () => {
+test('Resumo: um campo por linha, rótulo ao lado do valor e os valores na mesma coluna; o tipo, que o cartão já marca, não se repete', async () => {
   const server = await createServer({ configFile: 'vite.config.mjs', server: { port: 0 } });
   await server.listen();
   let app;
@@ -173,20 +173,18 @@ test('Resumo: a tag de tipo fica alinhada com os outros campos, cada rótulo em 
     const { page, section } = opened;
     await section.getByRole('radio', { name: 'Testar uma branch' }).check();
     const summary = page.getByRole('complementary', { name: 'Resumo' });
-    await expect(summary.locator('.session-fact').filter({ hasText: 'Tipo' }).locator('dd')).toHaveText('Testar uma branch');
+    await expect(summary.locator('.session-fact').filter({ hasText: 'Tipo' })).toHaveCount(0);
     await expect(summary.locator('.session-fact .badge')).toHaveCount(0);
     const boxes = await summary.locator('.session-fact').evaluateAll(nodes => nodes.map(node => {
       const [dt, dd] = [node.querySelector('dt'), node.querySelector('dd')].map(item => item.getBoundingClientRect());
       const value = node.querySelector('dd > span:last-child').getBoundingClientRect();
-      return { label: node.querySelector('dt').textContent, dtTop: Math.round(dt.top), ddTop: Math.round(dd.top), height: Math.round(dd.height), center: Math.round(value.top + value.height / 2), left: Math.round(value.left - dt.left), overflow: node.scrollWidth > node.clientWidth };
+      return { label: node.querySelector('dt').textContent, dtTop: Math.round(dt.top), ddTop: Math.round(dd.top), left: Math.round(value.left - dt.left), overflow: node.scrollWidth > node.clientWidth };
     }));
     for (const box of boxes) expect(box.overflow, box.label).toBe(false);
-    for (const row of new Set(boxes.map(box => box.dtTop))) {
-      const same = boxes.filter(box => box.dtTop === row);
-      expect(new Set(same.map(box => box.center)).size, JSON.stringify(same)).toBe(1);
-    }
-    for (const box of boxes.filter(item => !['Plataforma', 'Aparelho'].includes(item.label))) {
-      expect(box.left, box.label).toBe(0);
-    }
+    expect(new Set(boxes.map(box => box.dtTop)).size, 'um campo por linha').toBe(boxes.length);
+    for (const box of boxes) expect(Math.abs(box.dtTop - box.ddTop), box.label).toBeLessThanOrEqual(1);
+    const values = boxes.filter(item => !['Plataforma', 'Aparelho'].includes(item.label)).map(box => box.left);
+    expect(new Set(values).size, 'os valores começam na mesma coluna').toBe(1);
+    expect(values[0]).toBeGreaterThan(0);
   } finally { await app?.close(); await server.close(); }
 });

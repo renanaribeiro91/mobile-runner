@@ -121,7 +121,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 <!--mac-->
 | O Android está no Wi-Fi e não aparece, no Mac | O macOS bloqueou a rede local do Runner. | Em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**, deixe o Mobile Runner ligado e clique em **Procurar de novo**. |
 | "Este iPhone usa um iOS anterior ao 17…" | Sem cabo, um iOS antigo não entrega a foto da tela ao computador. Ver a tela ao vivo continua funcionando. | Conecte o cabo para tirar a foto. |
-| O iPhone fica em **Esperando o iPhone**, ou a lista diz **abre pelo Espelhar Tela do iPhone** | Ele está sem cabo, e a Apple só deixa começar pelo próprio iPhone. | No iPhone, **Central de Controle**, **Espelhar Tela**, **Mobile Runner** ([passos](../acompanhar/espelhamento.md#ver-um-iphone-sem-cabo)). |
+| O iPhone fica em **Esperando o iPhone**, ou a lista diz **abre pelo Espelhar Tela do iPhone** | Ele tem iOS 26 ou mais antigo e está sem cabo, ou a tela direta não abriu agora: nesse caso só o próprio iPhone começa. | No iPhone, **Central de Controle**, **Espelhar Tela**, **Mobile Runner** ([passos](../acompanhar/espelhamento.md#ver-um-iphone-sem-cabo)). |
 <!--/mac-->
 | "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique no **X** ao lado do nome de um deles. |
 | "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](../acompanhar/espelhamento.md). |

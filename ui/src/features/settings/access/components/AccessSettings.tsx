@@ -12,7 +12,7 @@ import { DEPENDENCY_DOWNLOAD } from '../../../../../../src/contexts/toolchain/do
 const tokenHint = <Hint label="token" text="O token fica guardado no cofre do sistema. Se o seu .npmrc já tem o token, não precisa informar." />;
 
 /** The package server token: the one access the Runner keeps. A company certificate is the computer's, so it is only reported in the checks. */
-export function AccessSettings({ prerequisites, onChanged }: { prerequisites: { id: string; status: string }[]; onChanged(): void }) {
+export function AccessSettings({ prerequisites, onChanged }: { prerequisites: { id: string; status: string; optional?: boolean }[]; onChanged(): void }) {
   const [token, setToken] = useState('');
   const [savingToken, setSavingToken] = useState(false);
   const [tokenNote, setTokenNote] = useState<Note>(none);
@@ -28,10 +28,10 @@ export function AccessSettings({ prerequisites, onChanged }: { prerequisites: { 
     finally { setToken(''); setSavingToken(false); }
   }
 
-  // Always there, so a token that changed can be replaced; open only while none is found.
+  // Always there, so a token that changed can be replaced; open only while one is owed.
   const hasToken = registry?.status === 'ok';
   return <>
-    {registry && <Disclosure icon={Package} summaryId="registry-title" summary={DEPENDENCY_DOWNLOAD} openWhen={!hasToken}>
+    {registry && <Disclosure icon={Package} summaryId="registry-title" summary={DEPENDENCY_DOWNLOAD} openWhen={!hasToken && !registry.optional}>
       <p className="hint">{hasToken ? 'Token encontrado. Para trocar, informe o novo abaixo.' : 'Nenhum token encontrado. Só é necessário se as dependências vêm de um endereço privado.'}</p>
       <div className="field"><div className="inline"><label htmlFor="registry-token">{hasToken ? 'Novo token' : 'Token'}</label>{tokenHint}</div>
         <div className="inline"><input id="registry-token" type="password" autoComplete="off" value={token} onChange={event => setToken(event.target.value)} />

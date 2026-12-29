@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { APP } from './android-studio.constants.mjs';
@@ -16,6 +16,12 @@ export const studioJava = (/** @type {string} */ place, platform = process.platf
 
 /** What has to be in the folder for it to be an Android Studio: a leftover empty folder is not one. */
 const proof = (/** @type {string} */ place, /** @type {string} */ platform) => path.join(place, ...({ darwin: ['Contents', 'Info.plist'], win32: ['bin', 'studio64.exe'] }[platform] ?? ['product-info.json']));
+
+/** What the Android Studio in `place` says of itself, or null. @returns {Promise<{ buildNumber?: string } | null>} */
+export const studioInfo = (/** @type {string} */ place, platform = process.platform) => readFile(path.join(place, ...(platform === 'darwin' ? ['Contents', 'Resources'] : []), 'product-info.json'), 'utf8').then(JSON.parse).catch(() => null);
+
+/** Whether the Runner can put a new one in its place: on Linux only the folder it installs to, the others belong to a package manager. */
+export const studioIsReplaceable = (/** @type {string} */ place, { platform = process.platform, places = androidStudioPlaces({ platform }) } = {}) => platform !== 'linux' || place === places[0];
 
 /** The folder of the Android Studio of this computer, or null: only files are read, nothing is opened. */
 export async function findAndroidStudio({ platform = process.platform, places = androidStudioPlaces({ platform }) } = {}) {

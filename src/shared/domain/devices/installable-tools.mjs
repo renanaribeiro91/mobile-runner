@@ -18,12 +18,15 @@ export const INSTALLABLE_TOOLS = Object.freeze({
   'android-sdk': { order: 5, label: 'Instalar Android SDK', hostOS: HOST_SYSTEMS, licensed: true, needsJava: true },
   'android-cmdline-tools': { order: 6, label: 'Atualizar', hostOS: HOST_SYSTEMS },
   'android-emulator': { order: 7, label: 'Instalar emulador Android', hostOS: HOST_SYSTEMS, licensed: true, needsJava: true },
-  cocoapods: { order: 8, label: 'Instalar CocoaPods', hostOS: mac },
-  'ios-simulator-runtime': { order: 9, label: 'Instalar simulador do iPhone', hostOS: mac },
-  xcode: { order: 10, label: 'Instalar Xcode', hostOS: mac, byPerson: true },
-  'xcode-open': { order: 11, label: 'Abrir Xcode', hostOS: mac, byPerson: true },
+  'android-sdk-update': { order: 8, label: 'Atualizar', hostOS: HOST_SYSTEMS, licensed: true, needsJava: true },
+  'android-studio-update': { order: 9, label: 'Atualizar', hostOS: HOST_SYSTEMS, licensed: true },
+  'xcode-update': { order: 10, label: 'Atualizar', hostOS: mac, byPerson: true },
+  cocoapods: { order: 11, label: 'Instalar CocoaPods', hostOS: mac },
+  'ios-simulator-runtime': { order: 12, label: 'Instalar simulador do iPhone', hostOS: mac },
+  xcode: { order: 13, label: 'Instalar Xcode', hostOS: mac, byPerson: true },
+  'xcode-open': { order: 14, label: 'Abrir Xcode', hostOS: mac, byPerson: true },
   // Last: optional and the largest download; the App Store brings Xcode meanwhile.
-  'android-studio': { order: 12, label: 'Instalar Android Studio', hostOS: HOST_SYSTEMS, licensed: true },
+  'android-studio': { order: 15, label: 'Instalar Android Studio', hostOS: HOST_SYSTEMS, licensed: true },
 });
 
 export const installableIds = Object.freeze(Object.keys(INSTALLABLE_TOOLS));

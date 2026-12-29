@@ -1,5 +1,5 @@
 import { installAndroidEmulator } from '../../../contexts/toolchain/infrastructure/install/android/install-android-emulator.mjs';
-import { installAndroidSdk, updateCommandLineTools } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { installAndroidSdk, updateAndroidSdk, updateCommandLineTools } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installAndroidStudio } from '../../../contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
 import { installStatus } from '../../../contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs';
 import { installCocoaPods } from '../../../contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.mjs';
@@ -9,13 +9,16 @@ import { installJdk } from '../../../contexts/toolchain/infrastructure/install/c
 import { installSystemPackage } from '../../../contexts/toolchain/infrastructure/install/common/package/install-system-package.mjs';
 import { openXcode } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/install-xcode.mjs';
 import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/download/node-install.mjs';
+import { createToolUpdates } from '../../../contexts/prerequisites/application/updates/tool-updates.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { hasEnded } from '../../../shared/domain/sessions/states/session-states.mjs';
 import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
 import { INSTALL_WAIT_MS, INSTALL_LIMIT_MS, LIMITS_MS } from './tool-installs.constants.mjs';
 
 /** The tools the Runner installs, one at a time. */
 export function createToolInstalls(core) {
   const installations = new Map();
+  const updates = createToolUpdates();
   /** What an agent gets back: the end of the install, or `started` when it is still running after the wait (ask again to keep waiting). */
   async function installOutcome(key, identity) {
     const { outcome } = installations.get(key);
@@ -37,6 +40,9 @@ export function createToolInstalls(core) {
     unzip: (_payload, options) => installSystemPackage('unzip', options),
     xcode: () => openXcode(),
     'xcode-open': () => openXcode(),
+    'xcode-update': () => openXcode({ store: true }),
+    'android-sdk-update': ({ acceptLicenses }, options) => updateAndroidSdk({ acceptLicenses, ...options }),
+    'android-studio-update': (_payload, options) => installAndroidStudio({ ...options, update: true }),
   };
 
   /** The Android terms are the person's to accept: an agent gets there only with the code they granted in the window. */
@@ -45,7 +51,7 @@ export function createToolInstalls(core) {
     else if (payload.acceptLicenses !== true) throw new RunnerError('ANDROID_LICENSE_NOT_ACCEPTED');
   }
   /** One install of the same thing at a time, and one sdkmanager at a time on the managed SDK (Android Studio does not touch it). */
-  const usesSdk = id => id.startsWith('android-') && id !== 'android-studio';
+  const usesSdk = id => id.startsWith('android-') && !id.startsWith('android-studio');
   const isBusy = (id, key) => installations.has(key) || (usesSdk(id) && [...installations.keys()].some(running => usesSdk(running.split(':')[0])));
 
   /** Installs, waits for or cancels a tool: it runs in the background and its progress arrives as doctor.install events. */
@@ -61,6 +67,8 @@ export function createToolInstalls(core) {
     const needsLicenses = Boolean(INSTALLABLE_TOOLS[id].licensed);
     if (needsLicenses) assertLicenses(payload, by);
     requireCondition(!isBusy(id, key), 'RUNNER_BUSY');
+    // The device tool and the emulator are what an Android session runs on: they are not changed under it.
+    if (id === 'android-sdk-update') requireCondition(core.sessions.coordinator.states().every(session => session.platform !== 'android' || hasEnded(session)), 'ANDROID_SESSION_RUNNING');
     const controller = new AbortController();
     const emit = event => core.window.emit('doctor.install', { ...identity, ...event });
     // Progress keeps status 'started'; step and byte counts (or percent) let the window show how far it is.
@@ -68,10 +76,10 @@ export function createToolInstalls(core) {
     const outcome = installers[id]({ ...payload, acceptLicenses: needsLicenses || payload.acceptLicenses === true }, { onProgress, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(LIMITS_MS[id] ?? INSTALL_LIMIT_MS)]) }).then(
       done => ({ status: installStatus(done) }),
       error => ({ status: controller.signal.aborted ? 'cancelled' : 'failed', code: error.code ?? 'TOOLCHAIN_INSTALL_FAILED' }),
-    ).then(done => { emit(done); return done; }).finally(() => installations.delete(key));
+    ).then(done => { updates.forget(); emit(done); return done; }).finally(() => installations.delete(key));
     installations.set(key, { controller, outcome });
     return payload.wait ? installOutcome(key, identity) : { ...identity, status: 'started' };
   }
 
-  return { installations, install, installers };
+  return { installations, install, installers, updates: updates.list };
 }

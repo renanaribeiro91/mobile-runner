@@ -1,7 +1,7 @@
 // @ts-check
-import { createHash, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { vendoredFile } from '../../../../../shared/files/content/vendored-file.mjs';
 import { onDevice } from '../adb/adb-address.mjs';
 import { REMOTE_JAR, SERVER_CLASS, CONNECT_ATTEMPTS, CONNECT_RETRY_MS, DUMMY_BYTE_MS, OUTPUT_TAIL } from './phone-server.constants.mjs';
 
@@ -49,13 +49,10 @@ export async function removeServer(device, exec) {
   await exec(['shell', 'rm', '-f', REMOTE_JAR], 5000).catch(() => {});
 }
 
-/** The vendored server: its path (the unpacked copy in a packaged app, since adb cannot read an archive) and version, after its SHA-256 matched the pinned one. */
+/** The vendored server: its path and version, after its SHA-256 matched the pinned one. */
 export async function vendoredServer(/** @type {URL} */ directory = VENDOR) {
   const pinned = JSON.parse(await readFile(new URL('scrcpy-server.json', directory), 'utf8'));
-  const file = fileURLToPath(new URL(pinned.file, directory)).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
-  const sha256 = createHash('sha256').update(await readFile(file)).digest('hex');
-  if (sha256 !== pinned.sha256) throw new Error(`o servidor do aparelho embutido não confere com o SHA-256 fixado (${sha256.slice(0, 12)})`);
-  return { file, version: /** @type {string} */ (pinned.version), sha256 };
+  return { file: await vendoredFile(pinned.file, directory, pinned.sha256), version: /** @type {string} */ (pinned.version), sha256: /** @type {string} */ (pinned.sha256) };
 }
 
 /** Waits for the one byte the server writes when it accepts the connection: a forward to a server that is not listening yet closes at once. What comes after it goes to `onData`. */

@@ -52,7 +52,7 @@ test('a janela atrasada recebe só a imagem mais nova; tamanho, fim e dados H.26
   clock = 33; due.run();
   assert.deepEqual(sent.map(frame => frame.data ?? frame.kind), ['meta', 'a', 'd'], 'só o mais novo sai');
   emit({ kind: 'image', data: 'e' });
-  emit({ kind: 'h264', data: 'x' });
+  emit({ kind: 'video', data: 'x' });
   emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
   assert.deepEqual(sent.slice(3).map(frame => frame.data ?? frame.kind), ['e', 'x', 'end'], 'a imagem que esperava sai antes do que veio depois');
   emit({ kind: 'image', data: 'f' }); emit.stop();
