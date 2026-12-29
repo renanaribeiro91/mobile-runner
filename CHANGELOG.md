@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.120 — 2026-12-29
+
+### Correções
+- Os testes do Runner não deixam mais pastas temporárias no computador: cada rodada apaga tudo o que criou, mesmo quando é interrompida.
+
 ## v0.1.119 — 2026-12-29
 
 ### Novidades
