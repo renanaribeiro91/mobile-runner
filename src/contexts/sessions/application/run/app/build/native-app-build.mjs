@@ -76,7 +76,7 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
         return reused.receipt;
       }
       const changed = inputs.byNative && await buildCache.hasScope(scope);
-      await phase(entry, 'PHASE_BUILD', `${changed ? 'O código nativo mudou: gerando' : 'Gerando'} o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}. A primeira vez demora mais, porque baixa as dependências.`);
+      await phase(entry, 'PHASE_BUILD', `Gerando o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}${changed ? ' de novo: algo que entra nele mudou desde o último, como o código nativo, as variáveis, o endereço, as ferramentas ou a versão do Runner.' : '. A primeira vez demora mais, porque baixa as dependências.'}`);
       const collected = await compile(job, live, since);
       Object.assign(inputs, await inputs.afterBuild());
       await buildCache.save(keyOf(), collected, liveToken, scope);

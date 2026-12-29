@@ -355,7 +355,7 @@ test('session_summary pede ao núcleo o resumo do período filtrado e mostra nav
   const coded = await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING', sourceMode: 'local', commit: { branch: 'develop' }, appVersion: '1.4.2' }], 'logs.summary': summary });
   assert.match(coded.text, /Código: develop · local · v1\.4\.2/);
   const quiet = await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING' }], 'logs.summary': { ...summary, navigations: { count: 0, last: null }, consoleErrors: [], failedRequests: [], lastId: null } });
-  assert.match(quiet.text, /O app não carregou página nova no período\./);
+  assert.match(quiet.text, /Nenhum carregamento de página registrado no período\./);
   assert.match(quiet.text, /\(nenhum\)/);
   assert.equal((await call('session_summary', { session: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' }, { 'session.list': [], 'logs.summary': summary })).error, undefined);
 });

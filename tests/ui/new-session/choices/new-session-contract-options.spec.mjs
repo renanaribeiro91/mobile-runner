@@ -99,6 +99,7 @@ test('versão sem configuração: plataformas desabilitadas, e só a frase, sem 
   } finally { await app.close(); await server.close(); }
 });
 
+const inBranch = section => section.getByRole('radio', { name: 'Testar uma branch' }).check();
 const source = (section, name) => section.getByRole('combobox', { name: `De onde vem ${name}`, exact: true });
 const flip = async (section, name) => { const choice = source(section, name); await choice.selectOption((await choice.inputValue()) === 'local' ? 'published' : 'local'); };
 
@@ -110,7 +111,8 @@ test('"Projetos ligados" só aparece quando o projeto pede algo; em execução v
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
     await expect(source(section, 'Carrinho').locator('option')).toHaveText(['Seu código', 'Endereço publicado']);
     await expect(source(section, 'Carrinho')).toHaveValue('local');
-    await expect(section.getByLabel('Versão de Carrinho')).toHaveValue('main · local · 2 alterações');
+    await expect(section.getByTestId('link-folder')).toHaveText('main · local · 2 alterações');
+    await expect(section.getByLabel('Versão de Carrinho')).toHaveCount(0);
     await expect(section.locator('.link-row', { hasText: 'Carrinho' }).getByText('em execução', { exact: true })).toBeVisible();
     await flip(section, 'Carrinho');
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toBeUndefined();
@@ -128,7 +130,8 @@ test('projeto que não está rodando vem desligado, e ligado diz que inicia com 
     await expect(source(section, 'Carrinho')).toHaveValue('published');
     await expect(section.getByLabel('Versão de Carrinho')).toHaveCount(0);
     await flip(section, 'Carrinho');
-    await expect(section.getByLabel('Versão de Carrinho')).toHaveValue('main · local · 2 alterações');
+    await expect(section.getByTestId('link-folder')).toHaveText('main · local · 2 alterações');
+    await expect(section.getByLabel('Versão de Carrinho')).toHaveCount(0);
     await expect(section.locator('.link-row', { hasText: 'Carrinho' }).getByText('inicia com a sessão', { exact: true })).toBeVisible();
     await section.locator('.start-bar button').click();
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toEqual([{ repositoryId: 'carrinho', sourceMode: 'local' }]);
@@ -163,6 +166,7 @@ test('outra versão escolhida: a linha mostra a que roda e que ela continua', as
   const { app, server, section } = await open({ providerRepo: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
+    await inBranch(section);
     await section.getByLabel('Versão de Carrinho').click();
     await section.getByRole('option', { name: 'develop' }).click();
     await expect(section.getByTestId('link-fact')).toHaveText(/^Rodando em outra versão: main · local · porta 4201 · desde \d{2}:\d{2}\. Ela continua rodando\.$/);
@@ -174,12 +178,13 @@ test('a versão do projeto ligado se escolhe na linha, e a branch da pasta é re
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
     await expect(section.getByText(/^feat\/mobile-runner · última alteração “contrato”/)).toBeVisible();
+    await page.evaluate(() => { window.__refs = { current: { name: 'outra-branch', subject: 'novo', committedAt: new Date().toISOString(), unpushed: false, dirty: false }, branches: [{ name: 'develop', subject: 'base', committedAt: new Date().toISOString(), unpushed: false }], tags: [] }; window.dispatchEvent(new Event('focus')); });
+    await expect(section.getByText(/^outra-branch · última alteração “novo”/)).toBeVisible();
+    await inBranch(section);
     await flip(section, 'Carrinho');
     await section.getByLabel('Versão de Carrinho').click();
     await expect(section.getByText('Na pasta')).toBeVisible();
     await section.getByRole('option', { name: 'develop' }).click();
-    await page.evaluate(() => { window.__refs = { current: { name: 'outra-branch', subject: 'novo', committedAt: new Date().toISOString(), unpushed: false, dirty: false }, branches: [], tags: [] }; window.dispatchEvent(new Event('focus')); });
-    await expect(section.getByText(/^outra-branch · última alteração “novo”/)).toBeVisible();
     await section.locator('.start-bar button').click();
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toEqual([{ repositoryId: 'carrinho', sourceMode: 'ref', ref: 'develop' }]);
   } finally { await app.close(); await server.close(); }
@@ -302,6 +307,7 @@ test('um SHA colado na versão do projeto ligado procura o commit nesse projeto;
   const { app, server, page, section, calls } = await open({ providerRepo: true, idle: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
+    await inBranch(section);
     await flip(section, 'Carrinho');
     const version = section.getByLabel('Versão de Carrinho');
     await version.click();
@@ -318,13 +324,33 @@ test('a versão escolhida de um projeto ligado vale só para o projeto em que fo
   try {
     const project = section.getByLabel('Projeto', { exact: true }), version = section.getByLabel('Versão de Carrinho');
     await project.selectOption('app');
+    await inBranch(section);
     await version.click();
     await page.getByRole('listbox', { name: 'Versões' }).getByRole('option', { name: 'develop' }).click();
     await expect(version).toHaveValue('develop');
     await project.selectOption('loja');
+    await inBranch(section);
     await expect(version).toHaveValue('main · local · 2 alterações');
     await project.selectOption('app');
     await source(section, 'Carrinho').selectOption('local');
     await expect(version).toHaveValue('develop');
+  } finally { await app.close(); await server.close(); }
+});
+
+test('em Desenvolver o projeto ligado roda sempre da pasta dele: a branch escolhida em Testar uma branch não vem junto', async () => {
+  const { app, server, section, calls } = await open({ providerRepo: true });
+  try {
+    await section.getByLabel('Projeto', { exact: true }).selectOption('app');
+    await inBranch(section);
+    await section.getByLabel('Versão de Carrinho').click();
+    await section.getByRole('option', { name: 'develop' }).click();
+    await section.getByRole('radio', { name: 'Desenvolver' }).check();
+    await expect(section.getByTestId('link-folder')).toHaveText('main · local · 2 alterações');
+    await expect(section.getByLabel('Versão de Carrinho')).toHaveCount(0);
+    await inBranch(section);
+    await expect(section.getByLabel('Versão de Carrinho')).toHaveValue('develop');
+    await section.getByRole('radio', { name: 'Desenvolver' }).check();
+    await section.locator('.start-bar button').click();
+    await expect.poll(async () => (await calls('session.start')).at(-1)?.intent?.links).toEqual([{ repositoryId: 'carrinho', sourceMode: 'local' }]);
   } finally { await app.close(); await server.close(); }
 });

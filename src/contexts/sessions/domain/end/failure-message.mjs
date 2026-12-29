@@ -40,7 +40,7 @@ export const failureHints = {
   DEVICE_UNREACHABLE: () => 'Nenhum aparelho disponível. Ligue um emulador ou simulador, ou conecte o aparelho, e escolha-o em Nova sessão.',
   AVD_IMAGE_MISSING: () => errorMessages.AVD_IMAGE_MISSING,
   DEVICE_BOOT_TIMEOUT: d => `O emulador ou simulador parou ${({ start: 'ao ser iniciado, antes de aparecer para o Runner', listed: 'depois de aparecer, antes de começar a ligar o sistema', boot: 'ao ligar o sistema Android', animation: 'na animação de abertura do Android', simulator: 'ao ligar o sistema do iPhone' })[d.stage] ?? 'ao ligar'} e não avançou por alguns minutos. Feche-o, abra-o uma vez pelo Android Studio ou Xcode e tente de novo.`,
-  DEVICE_BOOT_FAILED: () => 'O emulador ou simulador não ligou. Abra-o uma vez pelo Android Studio ou Xcode e tente de novo.',
+  DEVICE_BOOT_FAILED: () => 'O emulador ou simulador não ligou. Tente de novo; se continuar, use Criar aparelho em Nova sessão e escolha o novo.',
   APP_INSTALL_FAILED: () => 'O aparelho recusou a instalação. Confira espaço no aparelho e, no iPhone, o Modo Desenvolvedor e a confiança no computador.',
   DEVICE_STORAGE_FULL: () => 'O aparelho está sem espaço para instalar o app. Libere espaço no aparelho e tente de novo.',
   ANDROID_PROFILE_NOT_FOUND: d => d.profile === 'work'

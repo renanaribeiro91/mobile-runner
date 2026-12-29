@@ -24,7 +24,7 @@ export function createBuildCache(root) {
       const digest = await artifactDigest(entry.receipt.file, entry.receipt.kind).catch(() => null);
       return digest?.sha256 === entry.receipt.sha256 ? entry : null;
     },
-    /** Whether an earlier build of this project and platform is recorded: a miss then means its native code changed. */
+    /** Whether an earlier build of this project and platform is recorded: a miss then means something that goes into the app changed. */
     async hasScope(scope) {
       for (const name of await readdir(path.join(root, 'build-cache')).catch(() => [])) {
         if (await readEntry(name).then(entry => entry.scope === scope, () => false)) return true;

@@ -14,7 +14,7 @@ const groupsOf = (/** @type {typeof cleanupItems} */ items) => [...new Set(items
 /** @param {typeof cleanupItems} items @param {any} result */
 function estimateText(items, result) {
   const sum = (/** @type {typeof cleanupItems[number]} */ item, /** @type {string} */ field) => item.groups.reduce((total, group) => total + (result.groups?.[group]?.[field] ?? 0), 0);
-  const lines = items.filter(item => sum(item, 'bytes') > 0).map(item => `- ${item.name}: ${bytesText(sum(item, 'bytes'))}${sum(item, 'freed') ? `, libera ${bytesText(sum(item, 'freed'))}` : ', em uso agora'}. ${item.effect}`);
+  const lines = items.filter(item => sum(item, 'bytes') > 0).map(item => `- ${item.name}: ${bytesText(sum(item, 'bytes'))}${sum(item, 'freed') ? `, libera ${bytesText(sum(item, 'freed'))}` : item.groups.some(group => result.groups?.[group]?.blocked) ? ', em uso agora' : ', guardado para a próxima execução'}. ${item.effect}`);
   return [lines.length ? 'O que o Runner ocupa:' : 'O Runner não ocupa nada que dê para liberar.', ...lines, result.blockedBy?.length ? `Sessões em andamento seguram parte disso: ${result.blockedBy.length}.` : '', result.installing ? 'Há uma instalação em andamento.' : ''].filter(Boolean).join('\n');
 }
 

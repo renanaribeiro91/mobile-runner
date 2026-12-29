@@ -30,3 +30,9 @@ test('projetos ligados sobem juntos: o passo é um só e as linhas de cada proje
   assert.equal(clock.start('PHASE_LINKED_PROVIDER', 'lib-b: pronto em 0:56.', 56_000), null);
   assert.equal(clock.start('PHASE_SERVER', 'Executando o servidor.', 116_000), 'Iniciando os projetos ligados: lib-a, lib-b levou 116 s.');
 });
+
+test('o nome do passo sai inteiro, mesmo com uma versão de nome comprido', () => {
+  const clock = createPhaseClock(), step = `Copiando o código da versão feat/${'x'.repeat(60)} para esta sessão`;
+  clock.start('PHASE_STAGE_SOURCE', `${step} (a sua pasta não muda).`, 0);
+  assert.equal(clock.stop(1_000), `${step} levou 1.0 s.`);
+});

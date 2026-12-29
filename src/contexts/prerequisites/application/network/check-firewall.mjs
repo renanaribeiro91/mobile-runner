@@ -14,7 +14,8 @@ export function firewallItem({ state, blockAll = '', apps = '', execPath }) {
     .filter(([, file]) => bundle && (file === bundle || file.startsWith(`${bundle}/`))).map(([, , rule]) => rule);
   if (states.includes('Allow')) return item('ok', 'Firewall do macOS ligado e o Mobile Runner já aceita conexões dos aparelhos.');
   if (states.includes('Block')) return item('warn', 'O firewall do macOS bloqueia o Mobile Runner: libere em Ajustes do Sistema > Rede > Firewall > Opções para o iPhone e o QR funcionarem.');
-  return item('warn', 'Na primeira vez que um iPhone ou outro aparelho abrir o app pelo Runner, o macOS pode perguntar se o Mobile Runner pode receber conexões: clique em Permitir.');
+  // Nothing is wrong yet: the system asks by itself, and only a refusal is a warning.
+  return item('ok', 'Na primeira vez que um iPhone ou outro aparelho abrir o app pelo Runner, o macOS pode perguntar se o Mobile Runner pode receber conexões: clique em Permitir.');
 }
 
 export async function macFirewall() {
@@ -35,7 +36,8 @@ export function windowsFirewallItem({ state, rules = '', execPath }) {
   // On Windows a rule that blocks wins over one that allows.
   if (own.includes('block')) return item('warn', 'O firewall do Windows tem uma regra que bloqueia o Mobile Runner: o celular pode não chegar ao app. Libere o Mobile Runner no firewall.');
   if (own.includes('allow')) return item('ok', 'Firewall do Windows ligado e o Mobile Runner já aceita conexões dos aparelhos.');
-  return item('warn', 'Na primeira vez que um aparelho abrir o app pelo Runner, o Windows pode perguntar se o Mobile Runner pode receber conexões: clique em Permitir.');
+  // Nothing is wrong yet: the system asks by itself, and only a refusal is a warning.
+  return item('ok', 'Na primeira vez que um aparelho abrir o app pelo Runner, o Windows pode perguntar se o Mobile Runner pode receber conexões: clique em Permitir.');
 }
 
 /** Linux: only a firewall tool that answered says anything; without ufw or firewalld (or without permission to ask) nothing is claimed. */

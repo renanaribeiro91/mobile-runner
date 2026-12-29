@@ -102,7 +102,7 @@ Uma requisição que a rota do Runner recusa nunca some: ela aparece na lista de
 O que fica no aparelho em cada modo, com e sem o Runner, está em [Live Reload e Branch](live-reload.md).
 
 1. Ligue o aparelho ao computador por cabo, no Android, ou à mesma rede Wi-Fi, e escolha-o em **Aparelho**. Resultado esperado: o Runner escolhe sozinho o caminho.
-2. Inicie a sessão com **Desenvolver** e abra os logs, com a origem **Runner**. Resultado esperado: aparece a linha **Endereço do aparelho**, dizendo por onde o aparelho vai acessar o computador. Ela é o canal do adb, o túnel do automatizador, um endereço como `192.168.0.12` ou um nome sslip.io com o IPv6. No caso do IPv6, a linha diz o motivo.
+2. Inicie a sessão com **Desenvolver** e abra os logs, com a origem **Runner**. Resultado esperado: aparece a linha **Caminho do aparelho até este computador**, dizendo por onde o aparelho vai acessar o computador. Ela é o canal do adb, o túnel do automatizador, um endereço como `192.168.0.12` ou um nome sslip.io com o IPv6. No caso do IPv6, a linha diz o motivo.
 3. Se o sistema ou o firewall do macOS pedir permissão para o Mobile Runner aceitar conexões de entrada ou usar a rede local, permita. Resultado esperado: o aparelho consegue abrir o servidor do computador.
 
 Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta só nele, não em todas as conexões do computador. Na rede local, o endereço leva um código secreto, e só aceita aparelhos que o abriram com esse código. Pelo `adb reverse` e pelo túnel do automatizador, a porta escuta só no `127.0.0.1` do computador e todo pedido chega por um canal que o computador abriu: o código não é exigido de novo, e o nome e a origem do pedido continuam conferidos. O túnel do automatizador exige do computador um segredo que só ele conhece. O acesso termina em 12 horas ou quando a sessão para.
@@ -127,7 +127,7 @@ Estas situações aparecem com a VPN ligada. O Runner trata cada uma, e você n�
 Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live Reload:
 
 - Em **Nova sessão**, escolha o celular em **Aparelho**. Resultado esperado: o Runner usa o canal do adb pelo cabo; a VPN não entra no caminho.
-- Inicie e abra os logs, origem **Runner**. Resultado esperado: a linha **Endereço do aparelho** diz por onde o celular vai acessar o computador.
+- Inicie e abra os logs, origem **Runner**. Resultado esperado: a linha **Caminho do aparelho até este computador** diz por onde o celular vai acessar o computador.
 - Desligue a VPN no meio da sessão. Resultado esperado: o app continua carregando; nada é refeito.
 
 ## Se der errado
@@ -137,7 +137,7 @@ Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live
 <!--mac-->
 | Aparece “Este computador não está em uma rede que o iPhone alcance” | O computador não tem endereço de rede local, e o túnel do automatizador ainda não abriu. O Runner continua tentando. Leia no log por que o túnel não abriu, ou conecte os dois na mesma rede. |
 | Aparece no log “O app não chegou a este computador pela rede” | O iPhone está em outra rede, ou o Wi-Fi não deixa os aparelhos conversarem. Não precisa fazer nada: o Runner muda para o túnel e abre o app de novo. |
-| O app no aparelho abre em branco, e o Endereço do aparelho é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O Runner muda o iPhone para o túnel sozinho. Se o túnel não abrir, use outra rede. |
+| O app no aparelho abre em branco, e o caminho do aparelho até este computador é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O Runner muda o iPhone para o túnel sozinho. Se o túnel não abrir, use outra rede. |
 <!--/mac-->
 | O app no aparelho não consegue chamar as APIs internas | O aparelho usa a rede dele, não a do computador. Ligue-o a uma rede que alcance o ambiente. |
 | O item **Download das dependências (npm)** diz que o registro não está acessível e que as dependências deste commit ainda não foram baixadas | Confira a internet (e o proxy, se houver) e, se o registro fica numa rede privada, conecte-se a ela (VPN); depois verifique de novo. Se o registro recusar o acesso, informe o token em **Ajustes**, em **Download das dependências (npm)**. |

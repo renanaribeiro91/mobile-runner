@@ -221,7 +221,7 @@ Use **Parar sessão** se a sessão for do Runner, ou **Encerrar processo** para 
 
 ### A linha do projeto ligado não aparece
 
-O `name` de `requires` difere do `provides` do outro projeto, ou esse projeto não está cadastrado. Confira os dois arquivos e cadastre o projeto. Em app nativo, a seção só aparece com **Desenvolver**. Veja [Projetos ligados](projetos-ligados.md).
+O `name` de `requires` difere do `provides` do outro projeto, ou esse projeto não está cadastrado. Confira os dois arquivos e cadastre o projeto. Em app nativo, a seção aparece com **Desenvolver** e **Testar uma branch**. Veja [Projetos ligados](projetos-ligados.md).
 
 ### Relacionados
 

@@ -29,7 +29,7 @@ export function summaryText(session, summary, code) {
     session.liveReload ? `Live Reload: ${session.liveReload.state}${session.liveReload.code ? ` (${errorMessages[session.liveReload.code] ?? session.liveReload.code})` : ''}` : '',
     `App: ${appText(session, url)}`,
     session.sourcePath ? `Pasta do projeto: ${session.sourcePath}` : '', `Eventos no período: ${summary.total}${summary.from ? ` (de ${summary.from.slice(11, 19)} a ${summary.to.slice(11, 19)})` : ''}`, `Por origem: ${JSON.stringify(summary.byChannel)}`, `Por nível: ${JSON.stringify(summary.bySeverity)}`,
-    navigations.count ? `O app carregou página ${navigations.count} ${navigations.count === 1 ? 'vez' : 'vezes'} no período (recarga incluída). Última: ${logLine(navigations.last)}` : 'O app não carregou página nova no período.',
+    navigations.count ? `O app carregou página ${navigations.count} ${navigations.count === 1 ? 'vez' : 'vezes'} no período (recarga incluída). Última: ${logLine(navigations.last)}` : 'Nenhum carregamento de página registrado no período.',
     '', 'Últimos erros do console:', ...(summary.consoleErrors.length ? [...summary.consoleErrors.map((/** @type {any} */ event) => logLine(event)), unmappedNote(summary.consoleErrors).trim()].filter(Boolean) : ['(nenhum)']),
     '', 'Requisições com erro (status 400 ou mais, ou que falharam):', ...(summary.failedRequests.length ? summary.failedRequests.map((/** @type {any} */ event) => logLine(event)) : ['(nenhuma)']),
     ...(summary.lastId ? ['', `Último id: ${summary.lastId} (use em since para ler só o que vier depois)`] : [])].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');

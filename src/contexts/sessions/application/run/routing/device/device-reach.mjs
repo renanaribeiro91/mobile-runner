@@ -29,7 +29,7 @@ export function createDeviceReach({ canTunnel = false, deviceHost, deviceReachMs
     // An app that does not arrive through the network goes through the iPhone's tunnel: the watch of the session's address takes it there.
     const leaveLan = () => { if (entry.lanSilent) return; entry.lanSilent = true; void note('info', 'DEVICE_LAN_SILENT', errorMessages.DEVICE_LAN_SILENT); };
     if (choice.kind === 'none') await note('warn', ...lanProblem(choice));
-    else await note('info', 'DEVICE_HOST_CHOSEN', `Endereço do aparelho: ${hostDescription(choice)}${choice.kind === 'ipv6' ? (choice.viaVpn ? ', porque a VPN deste computador desvia o IPv4 da rede local' : ', porque este computador não tem endereço IPv4 de rede local') : ''}.`);
+    else await note('info', 'DEVICE_HOST_CHOSEN', `Caminho do aparelho até este computador: ${hostDescription(choice)}${choice.kind === 'ipv6' ? (choice.viaVpn ? ', porque a VPN deste computador desvia o IPv4 da rede local' : ', porque este computador não tem endereço IPv4 de rede local') : ''}.`);
     if (choice.kind === 'ipv6') void hostResolves(choice).then(resolves => resolves === false && (canTunnel ? leaveLan() : note('warn', 'DEVICE_HOST_UNRESOLVED', errorMessages.DEVICE_HOST_UNRESOLVED)));
     // The silence only counts from the moment the app opens on the device, never during the build.
     entry.armReachWarning = () => {

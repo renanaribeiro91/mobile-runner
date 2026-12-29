@@ -30,8 +30,8 @@ export function useLinkableProjects({ active, choice: { selection, preflight, di
       setPicked(current => Object.fromEntries(found.map(row => [row.name, row.providers.some(item => item.repositoryId === current[row.name]) ? current[row.name] : (row.providers.find(item => item.running.length) ?? row.providers[0])?.repositoryId ?? ''])));
       const remembered = recall().projects?.[repositoryId]?.links ?? {};
       setVersions(current => ({ ...remembered, ...current }));
-      // "Seu código" comes on only when a single project offers the name and it already runs in the version remembered for it; with two or more the person chooses. Once the person decides for this project, that decision stays.
-      const versionOf = (id: string) => remembered[id] ?? '';
+      // "Seu código" comes on only when a single project offers the name and it already runs in the version this mode uses (the folder in Desenvolver, else the remembered one); with two or more the person chooses. Once the person decides for this project, that decision stays.
+      const versionOf = (id: string) => sourceMode === 'local' ? '' : remembered[id] ?? '';
       const defaults = found.filter(row => row.providers.length === 1 && runsIn(row.providers[0], versionOf(row.providers[0].repositoryId))).map(row => linkTo(row.providers[0].repositoryId, versionOf(row.providers[0].repositoryId)));
       if (defaults.length && !links.length && decidedFor.current !== repositoryId) dispatch({ type: 'links', value: defaults });
     }, () => { if (live) setRows([]); });

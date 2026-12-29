@@ -653,7 +653,7 @@ test('Tentar de novo abre a nova instalação, e uma instalação que chega de f
   });
 });
 
-test('sem aparelho, Testar uma branch diz que depende do Runner e Instalar o app diz que não instala', async () => {
+test('sem aparelho, Testar uma branch diz que depende do Runner e Instalar o app pede um aparelho, sem prometer nada', async () => {
   await withServer(async url => {
     const { app, section } = await open(url, { devices: [] });
     try {
@@ -662,7 +662,8 @@ test('sem aparelho, Testar uma branch diz que depende do Runner e Instalar o app
       await expect(section.getByTestId('summary-text')).toHaveText('O app precisa do Runner aberto.');
       await expect(section.getByTestId('start-effect')).toHaveCount(0);
       await section.getByRole('radio', { name: 'Instalar o app' }).check();
-      await expect(section.getByTestId('summary-text')).toHaveText('Sem aparelho disponível: o Runner gera o app, mas não instala.');
+      await expect(section.getByTestId('summary-text')).toHaveText('Ligue ou conecte um aparelho para instalar.');
+      await expect(section.locator('.start-bar button')).toBeDisabled();
     } finally { await app.close(); }
   });
 });

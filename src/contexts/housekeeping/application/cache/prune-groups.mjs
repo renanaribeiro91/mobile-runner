@@ -1,12 +1,11 @@
 // @ts-check
 import path from 'node:path';
 import { hasEnded } from '../../../../shared/domain/sessions/states/session-states.mjs';
-import { sizeOf } from '../../../../shared/files/disk/disk-size.mjs';
 import { listWorkingCopies, removeWorkingCopy } from '../../../projects/application/registration/working-copies.mjs';
 import { hasUnsavedWork } from '../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
 import { sweepPrevious } from '../../../updates/application/updates.mjs';
 import { pruneArtifacts } from '../artifacts/prune-artifacts.mjs';
-import { pruneDependencies } from '../artifacts/prune-dependencies.mjs';
+import { dependencySpace, pruneDependencies } from '../artifacts/prune-dependencies.mjs';
 import { JUST_LEFT_MS } from './prune-groups.constants.mjs';
 import { DAY_MS } from './cache-prune.constants.mjs';
 import { sum, sizesOf, codeOf } from './prune-items.mjs';
@@ -16,7 +15,7 @@ import { sum, sizesOf, codeOf } from './prune-items.mjs';
 /** @param {Cleaning} cleaning @param {{ whole: boolean, cutoff: number | null }} options `whole`: the group was asked for, not only what is older than `cutoff` */
 export async function pruneDependencyCaches({ root, dryRun, result }, { whole, cutoff }) {
   const pruned = { bytesFreed: 0, dependencyBytes: 0, dependencyCachesPruned: 0 };
-  const [bytes] = await Promise.all([dryRun && whole ? sizeOf(path.join(root, 'deps')) : 0, pruneDependencies(root, pruned, { includeDependencies: whole, cutoff, dryRun })]);
+  const [bytes] = await Promise.all([dryRun && whole ? dependencySpace(root) : 0, pruneDependencies(root, pruned, { includeDependencies: whole, cutoff, dryRun })]);
   result.bytesFreed += pruned.bytesFreed; result.dependencyCachesPruned = pruned.dependencyCachesPruned;
   if (whole) result.groups.dependencies = { bytes, freed: pruned.dependencyBytes };
 }

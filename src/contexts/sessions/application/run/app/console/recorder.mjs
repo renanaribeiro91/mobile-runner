@@ -41,10 +41,12 @@ export function createRecorder({ launchLinked, onLocation, onStep, root, routeHt
       // What the person did is for the video being recorded, never a log line.
       if (raw?.kind === 'step') { onStep(id, raw); continue; }
       // A request the session's route carried is logged with the address the app asked for.
-      const event = entry.routedUrl && typeof raw.url === 'string' ? { ...raw, url: entry.routedUrl(raw.url) } : raw;
+      const routedEvent = entry.routedUrl && typeof raw.url === 'string' ? { ...raw, url: entry.routedUrl(raw.url) } : raw;
+      // Without an inspector (a physical iPhone, a phone not attached yet) the page's own script is what says it loaded.
+      const event = routedEvent.kind === 'location' && routedEvent.loaded === true && !entry.appObserver?.page?.() ? { ...routedEvent, kind: 'navigation' } : routedEvent;
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
       if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
-      if (event.kind === 'location' && typeof event.secure === 'boolean') entry.pageSecure = event.secure;
+      if (typeof event.secure === 'boolean') entry.pageSecure = event.secure;
       const reloads = event.kind === 'navigation' ? (entry.reloadWatch ??= createReloadWatch()).load(Date.now(), event.url) : null;
       if (reloads) {
         const found = reloadLoopCause({ urls: entry.reloadWatch.recent(), lastError: entry.lastConsoleError });

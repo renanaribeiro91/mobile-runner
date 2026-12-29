@@ -20,7 +20,7 @@ export function createPhaseClock() {
     start(code, message, now) {
       if (!isStep(code)) return null;
       const previous = took(now);
-      since = { at: now, label: message.replace(/\s*\(.*$/, '').replace(/[.:]$/, '').slice(0, 80) };
+      since = { at: now, label: message.replace(/\s*\(.*$/, '').replace(/[.:]$/, '') };
       return previous;
     },
     stop: now => took(now),

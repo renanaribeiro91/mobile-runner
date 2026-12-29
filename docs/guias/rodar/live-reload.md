@@ -17,7 +17,7 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção d
 | O que roda | A sua pasta, com as alterações ainda sem commit | O último commit da **Branch ou tag** escolhida, numa cópia parada naquele commit | O app completo, compilado do commit da branch ou de um arquivo |
 | Precisa do Runner aberto | Sim | Sim | Não: o app funciona sozinho |
 | Acompanha logs, rede e tela | Sim | Sim | Não |
-| Projetos ligados | Da pasta ou de uma branch, também no celular | Da pasta ou de uma branch, também no celular | O endereço publicado |
+| Projetos ligados | Da pasta de cada um, como ela está agora, também no celular | Da pasta ou de uma branch, também no celular | O endereço publicado |
 | Você salva um arquivo | O app atualiza sozinho | Nada muda; inicie uma nova sessão | Nada muda |
 
 ### Qual modo escolher

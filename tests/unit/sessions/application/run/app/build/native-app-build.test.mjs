@@ -14,15 +14,16 @@ async function firstCompile(t) {
   await mkdir(path.join(work, 'android'), { recursive: true });
   await writeFile(path.join(work, 'android/build.gradle'), 'android {}');
   await writeFile(file, 'apk');
-  const installed = ['35.0.0'], phases = [];
+  const installed = ['35.0.0'], phases = [], read = [];
   let compiled = 0;
   const { buildApp } = createNativeAppBuild({
     root, buildCache: createBuildCache(root), persist: async () => {}, phase: async (_entry, code, message) => { phases.push([code, message]); },
-    nativeBuilder: async () => { compiled += 1; if (!installed.includes('36.0.0')) installed.push('36.0.0'); return {}; },
+    nativeBuilder: async () => { compiled += 1; await Promise.all(read); if (!installed.includes('36.0.0')) installed.push('36.0.0'); return {}; },
     artifactCollector: async () => ({ file, kind: 'apk', ...await artifactDigest(file, 'apk') }),
   });
   const session = async () => {
     const inputs = nativeInputsDigest({ work, platform: 'android', live: true, version: 'v', steps: null, env: {}, toolchain: async () => [...installed] });
+    read.push(inputs);
     const { signal } = new AbortController();
     return buildApp({ entry: { root, id: 's', state: {}, nativeInputsFor: () => inputs }, intent: { platform: 'android', stage: 'dsv', repositoryId: 'loja.app', device: 'emulator-5554' },
       context: { workspace: work, node: {}, env: {} }, signal, buildSignal: signal, buildAbort: new AbortController() }, { address: 'emulador|14200', token: 'token', url: 'http://127.0.0.1:14200' });
@@ -36,7 +37,7 @@ test('a primeira compilação que baixa peças do SDK já serve para a sessão s
   await session();
   assert.equal(compiled(), 1);
   assert.equal(phases.at(-1)[0], 'PHASE_BUILD_REUSED');
-  assert.equal(phases.some(([, message]) => message.includes('O código nativo mudou')), false);
+  assert.equal(phases.some(([, message]) => message.includes('de novo')), false);
 });
 
 test('duas sessões iniciadas juntas compilam uma vez só, mesmo quando a primeira baixa peças do SDK', async t => {
@@ -44,7 +45,7 @@ test('duas sessões iniciadas juntas compilam uma vez só, mesmo quando a primei
   await Promise.all([session(), session()]);
   assert.equal(compiled(), 1);
   assert.equal(phases.at(-1)[0], 'PHASE_BUILD_REUSED');
-  assert.equal(phases.some(([, message]) => message.includes('O código nativo mudou')), false);
+  assert.equal(phases.some(([, message]) => message.includes('de novo')), false);
 });
 
 /** Um projeto com a pasta nativa fora do Git: só a pasta da pessoa a tem, e cada sessão começa de uma cópia nova do código. */
@@ -85,6 +86,9 @@ for (const platform of ['android', 'ios']) {
     await edit('segunda');
     await session();
     assert.equal(compiled(), 2, 'a pasta nativa mudou: o app é outro');
+    const builds = phases.filter(([code]) => code === 'PHASE_BUILD').map(([, message]) => message);
+    assert.match(builds[0], /A primeira vez demora mais/);
+    assert.match(builds[1], /de novo: algo que entra nele mudou/);
   });
 
   test(`${platform}: um arquivo nativo que os passos do projeto copiam de outra pasta também conta`, async t => {

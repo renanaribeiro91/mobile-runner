@@ -20,7 +20,8 @@ export function LinkedProjectRow({ row, linked, onReread }: { row: LinkRow; link
       onChange={event => linked.setOnCode(row, event.target.value === 'local')}>
       <option value="local">Seu código</option><option value="published">Endereço publicado</option></select>
     {row.providers.length > 1 && <select className="link-source" aria-label={`Projeto que oferece ${picked.label}`} value={picked.repositoryId} onChange={event => linked.pickProvider(row, event.target.value)}>{row.providers.map(item => <option key={item.repositoryId} value={item.repositoryId}>de {item.name}</option>)}</select>}
-    {onCode && <span className="link-version"><RefPicker id={`${id}-version`} key={picked.repositoryId} branches={providerRef?.branches ?? []} tags={providerRef?.tags ?? []} value={ref} display={ref || folderText(picked)}
+    {onCode && linked.fromFolder && <span className="link-version hint" data-testid="link-folder">{folderText(picked)}</span>}
+    {onCode && !linked.fromFolder && <span className="link-version"><RefPicker id={`${id}-version`} key={picked.repositoryId} branches={providerRef?.branches ?? []} tags={providerRef?.tags ?? []} value={ref} display={ref || folderText(picked)}
       label={`Versão de ${picked.label}`} placeholder="Buscar versão" local={{ label: picked.current.branch ? `${picked.current.branch} · local` : 'Pasta local' }} onChange={next => linked.pickVersion(picked.repositoryId, next)}
       findCommit={sha => findCommit(picked.repositoryId, sha)} /></span>}
     {mismatch && <p className="link-fact" role="alert" data-testid="link-mismatch">{mismatch} Escolha outra versão ou use o endereço publicado.</p>}

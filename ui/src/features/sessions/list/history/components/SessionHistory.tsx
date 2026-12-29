@@ -30,7 +30,7 @@ export function SessionHistory({ visible, rows, selectedId, pick, isInstall, rem
       {found.length > 0 && <SelectionBar total={found.length} chosen={chosen.length} removing={removing} onRemove={() => setConfirming(true)}
         onToggleAll={() => setChecked(chosen.length === found.length ? new Set() : new Set(found.map(row => row.id)))} />}
       <SessionHead check /><section className="session-list" aria-label="Sessões anteriores">{found.slice(0, shown).map(row => <SessionRow key={row.id} row={row} checked={checked.has(row.id)} toggle={() => toggle(row.id)} selectedId={selectedId} setSelectedId={pick} />)}
-        {!found.length && <p className="log-empty">Nenhuma sessão deste projeto.</p>}</section>
+        {!found.length && <p className="log-empty">Nenhuma sessão encontrada.</p>}</section>
         {found.length > shown && <button type="button" className="link" onClick={() => setShown(count => count + HISTORY_PAGE)}>Mostrar mais {Math.min(HISTORY_PAGE, found.length - shown)} de {found.length - shown}</button>}
     </details>
     <ConfirmDialog open={confirming} title={removeTitle(sessions, installs)} confirmLabel="Excluir" onCancel={() => setConfirming(false)} onConfirm={() => { void remove(); }}>

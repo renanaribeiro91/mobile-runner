@@ -42,7 +42,7 @@ O Runner faz quatro coisas:
 
 1. Lê os `requires` do app que você vai rodar.
 2. Procura entre os projetos cadastrados quem oferece o mesmo `name`.
-3. Mostra uma linha em **Projetos ligados** para cada item, com um seletor **Seu código** ou **Endereço publicado**. Com **Seu código**, aparece o campo da branch ou tag do projeto.
+3. Mostra uma linha em **Projetos ligados** para cada item, com um seletor **Seu código** ou **Endereço publicado**. Com **Seu código**, em **Desenvolver** o projeto ligado roda da pasta dele, como ela está agora; em **Testar uma branch**, aparece o campo para escolher a branch ou tag dele.
 4. Com a linha em **Seu código**, entrega `http://localhost:<porta><path>` na variável do app.
 
 Regras:
@@ -125,12 +125,12 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 5 d
 - Escreva `provides` no projeto que oferece. Ele precisa de um ambiente com `web`, e de um só.
 - Na pasta, o Runner leva cada alteração salva para o projeto ligado, mas quem recompila é o script da `web` dele. Use um script que recompila ao salvar, como `ng serve`, e não um build único servido como arquivos estáticos.
 - Escreva `requires` no projeto que usa, e leia a variável no código dele.
-- Para app nativo, escolha **Desenvolver** ou **Testar uma branch**, e o projeto ligado pode ser da pasta ou de uma branch, como no navegador. O Runner abre uma ponte até o projeto ligado e entrega o endereço que o aparelho enxerga. O app precisa do Runner aberto.
+- Para app nativo, escolha **Desenvolver** ou **Testar uma branch**, com as mesmas regras do navegador. O Runner abre uma ponte até o projeto ligado e entrega o endereço que o aparelho enxerga. O app precisa do Runner aberto.
 
 ## Passos
 
 1. Em **Nova sessão**, escolha o projeto que usa. Resultado esperado: a seção **Projetos ligados** mostra uma linha para cada item, com um seletor: com **Seu código**, o Runner roda o projeto a partir do seu código junto com o app; com **Endereço publicado**, o app usa o endereço que já tem.
-2. Ligue a chave dos itens que você quer rodar do seu código. Resultado esperado: ao lado do nome aparece **em execução**, quando o projeto já roda nessa versão, ou **inicia com a sessão**. Quando ele roda, a linha mostra **Rodando:** com a versão, a porta e desde quando, e **Vai usar a que já está rodando**. O campo da versão aparece na linha, como `develop · local` ou `feat/X`. Quando mais de um projeto oferece o mesmo item, uma lista **de** seguida do nome do projeto deixa escolher qual.
+2. Ligue a chave dos itens que você quer rodar do seu código. Resultado esperado: ao lado do nome aparece **em execução**, quando o projeto já roda nessa versão, ou **inicia com a sessão**. Quando ele roda, a linha mostra **Rodando:** com a versão, a porta e desde quando, e **Vai usar a que já está rodando**. Em **Desenvolver**, a linha mostra a branch em que a pasta do projeto está, como `develop · local`: para rodar outra, troque a branch na pasta. Em **Testar uma branch**, a linha tem o campo da versão, que aceita a pasta ou uma branch, como `feat/X`. Quando mais de um projeto oferece o mesmo item, uma lista **de** seguida do nome do projeto deixa escolher qual.
 3. Clique em **Iniciar sessão**. Resultado esperado: o Runner reaproveita o projeto em execução, ou o inicia e espera ele responder, e só então sobe o app. A sessão do app mostra a etapa **Projetos ligados**.
 4. Na sessão do app, confira a linha **Ligado a** com o nome do projeto. Resultado esperado: clicar no nome abre a sessão do projeto, que mostra **Usado por** com o nome do app.
 5. Na sessão do app, a lista **Projetos ligados** tem uma linha por projeto (o título traz o resumo, como **2 de 3 no seu código**; com mais de três projetos a lista rola). Em cada linha, o nome abre a sessão do projeto e o seletor mostra o que o app usa de fato; escolha **Seu código** ou **Endereço publicado** e confirme com **Trocar**. O estado fica na própria linha: **Reiniciando o servidor do app…** durante a troca e **Parado por você** quando a pessoa parou o projeto sabendo; só o código que falhou ao subir ganha aviso. Resultado esperado: o servidor só deste app reinicia na mesma sessão (cerca de 1 min, mesmo id, mesmos logs, mesma cópia do código e dependências reaproveitadas); no celular o app não é reinstalado, só reabre. Com **Endereço publicado**, a variável daquela ligação deixa de ser entregue e o app usa o padrão do próprio código. A sessão do projeto ligado continua rodando; pare-a se não for mais usar.
