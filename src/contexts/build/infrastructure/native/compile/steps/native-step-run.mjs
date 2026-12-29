@@ -10,7 +10,6 @@ import { buildFailureCause, nativeFailureCode } from '../../../../domain/native-
 import { NATIVE_CAUSES } from '../../../../domain/native-repair.constants.mjs';
 import { freeOrUnknown } from '../build/native-compile.mjs';
 import { withoutCi } from '../build/native-env.mjs';
-import { fitToXcode } from '../../xcode/fit-to-xcode.mjs';
 import { repairNativeCause } from '../repair/native-repair.mjs';
 import { gradleDaemonPids } from '../../gradle/gradle-daemons.mjs';
 import { runStep } from '../../../steps/run-step.mjs';
@@ -41,7 +40,7 @@ async function stepFailure(result, detected, { step, number, label, work, sessio
 
 /** Runs one step until it succeeds: a failure the Runner knows is repaired once and the step runs again, any other ends the build with its cause. */
 export async function runNativeStep(argv, job) {
-  const { step, number, label, work, sessionRoot, platform, nodePath, npmCliPath, cliPath, childEnv, ciGiven, secretValues, logStore, log, signal, idleMs, beautifier, policy, repairs } = job;
+  const { step, number, label, work, sessionRoot, platform, nodePath, npmCliPath, cliPath, childEnv, ciGiven, secretValues, logStore, log, signal, idleMs, beautifier, policy, repairs, fitToXcode } = job;
   const compiles = Boolean(step.gradle || step.xcode);
   const env = compiles ? withoutCi(childEnv, ciGiven) : childEnv;
   const execute = async (command, directory = path.join(work, step.cwd ?? '')) => {
@@ -66,7 +65,7 @@ export async function runNativeStep(argv, job) {
     if (!applied) throw new RunnerError(nativeFailureCode(detected.cause), { step: number, exitCode: result.code, repairs });
     signal?.throwIfAborted();
     // A repair that installs the pods again writes their project again.
-    if (step.xcode) await fitToXcode(work);
+    if (step.xcode) await fitToXcode();
     result = await execute(applied.argv ?? argv);
   }
 }

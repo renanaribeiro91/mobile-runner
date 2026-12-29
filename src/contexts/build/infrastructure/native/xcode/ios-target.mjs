@@ -15,16 +15,19 @@ export async function oldestTarget() {
 
 const older = (/** @type {string} */ left, /** @type {string} */ right) => left.localeCompare(right, 'en', { numeric: true }) < 0;
 
-/** Raises, only in the session's copy, the targets this Xcode refuses to compile; the ones it accepts stay as they are. @param {string} work @param {string | null} oldest @returns {Promise<boolean>} whether something was raised */
+/** Raises, only in the session's copy, the targets this Xcode refuses to compile; the ones it accepts stay as they are. @param {string} work @param {string | null} oldest @returns {Promise<string | null>} the oldest target that was raised */
 export async function raiseTargets(work, oldest) {
-  if (!oldest) return false;
-  let raised = false;
+  if (!oldest) return null;
+  /** @type {string | null} */
+  let lowest = null;
   for (const folder of ['ios/App', 'ios/App/Pods']) {
     for (const name of (await readdir(path.join(work, folder)).catch(() => /** @type {string[]} */ ([]))).filter(name => name.endsWith('.xcodeproj'))) {
       const file = path.join(work, folder, name, 'project.pbxproj'), text = await readFile(file, 'utf8').catch(() => '');
-      const next = text.replace(/(\bIPHONEOS_DEPLOYMENT_TARGET = )([\d.]+)(?=;)/g, (all, key, version) => older(version, oldest) ? key + oldest : all);
-      if (next !== text && await writeInCopy(work, [[file, next]])) raised = true;
+      /** @type {string[]} */
+      const found = [];
+      const next = text.replace(/(\bIPHONEOS_DEPLOYMENT_TARGET = )([\d.]+)(?=;)/g, (all, key, version) => { if (!older(version, oldest)) return all; found.push(version); return key + oldest; });
+      if (found.length && await writeInCopy(work, [[file, next]])) for (const version of found) if (!lowest || older(version, lowest)) lowest = version;
     }
   }
-  return raised;
+  return lowest;
 }

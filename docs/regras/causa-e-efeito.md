@@ -9,6 +9,16 @@ Inviolável. Toda mudança tem efeito em outro lugar, seja uma linha do Runner, 
 5. **Resposta de fora pode mudar.** Campo que falta não quer dizer "não". Trate como desconhecido e recuse só o que a ferramenta afirma.
 6. **Um teste por efeito encontrado.** O efeito que escapou vira teste no lugar onde nasceu.
 
+## Ferramenta, projeto ou aparelho de outra versão
+
+1. **Leia o valor real.** A versão vem da própria ferramenta, do projeto ou do aparelho desta pessoa, na hora. Nada é suposto pelo que existe na máquina de quem desenvolve.
+2. **Versão nova é oferta, nunca exigência.** Só é falta o que o projeto precisa e o que está aqui não faz.
+3. **Dá para resolver sem mexer no projeto? Resolva** na cópia da sessão, e diga no log o que o projeto pede, o que este computador tem e o que foi feito, uma vez. Diga também como resolver de vez no projeto: atualizar é escolha da pessoa.
+4. **Não dá? Avise antes de acontecer**, com a causa e quem resolve, e siga: só para quando é impossível rodar.
+5. **Não foi possível ler? Não afirme.** Sem leitura não há aviso, nem falta, nem pronto.
+
+A referência é `src/contexts/build/infrastructure/native/xcode/fit-to-xcode.mjs`.
+
 ## Se mudar isto, confira aquilo
 
 | Mudou | Pode afetar |

@@ -3,8 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } fr
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fitToXcode } from '../../../../../../src/contexts/build/infrastructure/native/xcode/fit-to-xcode.mjs';
-import { runnerScenes } from '../../../../../../src/contexts/build/infrastructure/native/xcode/ios-scenes.mjs';
+import { createXcodeFit } from '../../../../../../src/contexts/build/infrastructure/native/xcode/fit-to-xcode.mjs';
 
 const DELEGATE = `import UIKit
 import Capacitor
@@ -26,25 +25,37 @@ async function copy(t, { delegate = DELEGATE, info = plist(), files = {} } = {})
   return { work, read: name => readFile(path.join(work, 'ios/App', name), 'utf8') };
 }
 const xcode = (version, oldest) => ({ toolchain: async () => version, oldest: async () => oldest });
+const adopted = async read => (await read('App/AppDelegate.swift')).includes('class RunnerSceneDelegate');
+function fitting(work, tools) {
+  const notes = [];
+  return { notes, fit: createXcodeFit({ work, ...tools, tell: (severity, code, message) => notes.push([severity, code, message]) }) };
+}
 const XCODE_27 = xcode('Xcode 27.3\nBuild version 27C47', '15.0');
 
 test('Xcode 27: a cópia adota cenas com o storyboard do app e só o alvo que ele recusa sobe; repetir não muda nada', async t => {
   const { work, read } = await copy(t);
-  await fitToXcode(work, XCODE_27);
-  assert.equal(await runnerScenes(work), true);
+  const { fit, notes } = fitting(work, XCODE_27);
+  await fit();
+  assert.equal(await adopted(read), true);
   const swift = await read('App/AppDelegate.swift'), info = await read('App/Info.plist');
   assert.ok(swift.startsWith(DELEGATE), 'o código do app fica como estava');
   assert.match(info, /RunnerSceneDelegate<\/string>\s*<key>UISceneStoryboardFile<\/key>\s*<string>Main</);
   assert.equal(await read('App.xcodeproj/project.pbxproj'), project('15.0', '16.4'));
   assert.equal(await read('Pods/Pods.xcodeproj/project.pbxproj'), project('15.0'));
-  await fitToXcode(work, XCODE_27);
+  await writeFile(path.join(work, 'ios/App/Pods/Pods.xcodeproj/project.pbxproj'), project('9.0'));
+  await fit();
   assert.deepEqual([await read('App/AppDelegate.swift'), await read('App/Info.plist')], [swift, info]);
+  assert.equal(await read('Pods/Pods.xcodeproj/project.pbxproj'), project('15.0'), 'bibliotecas instaladas de novo são ajustadas de novo');
+  assert.deepEqual(notes.map(([severity, code]) => [severity, code]), [['info', 'IOS_SCENES_ADOPTED'], ['info', 'IOS_TARGET_RAISED']], 'cada coisa é dita uma vez');
+  assert.match(notes[1][2], /pede iOS 9\.0, e o Xcode deste Mac só compila para iOS 15\.0/);
 });
 
 test('Xcode 26 ou que não respondeu: a cópia não muda', async t => {
   for (const tools of [xcode('Xcode 26.4\nBuild version 17E1', '12.0'), xcode(null, null)]) {
     const { work, read } = await copy(t, { files: { 'Pods/Pods.xcodeproj/project.pbxproj': project('12.0') } });
-    await fitToXcode(work, tools);
+    const { fit, notes } = fitting(work, tools);
+    await fit();
+    assert.deepEqual(notes, []);
     assert.deepEqual([await read('App/AppDelegate.swift'), await read('App/Info.plist'), await read('App.xcodeproj/project.pbxproj')], [DELEGATE, plist(), project('14.0', '16.4')]);
   }
 });
@@ -60,8 +71,10 @@ test('app que já tem cenas, que cria a própria janela ou que não é o modelo 
   };
   for (const [name, shape] of Object.entries(cases)) {
     const { work, read } = await copy(t, shape);
-    await fitToXcode(work, XCODE_27);
-    assert.deepEqual([await runnerScenes(work), await read('App/Info.plist')], [false, shape.info ?? plist()], name);
+    const { fit, notes } = fitting(work, XCODE_27);
+    await fit(); await fit();
+    assert.deepEqual([await adopted(read), await read('App/Info.plist')], [false, shape.info ?? plist()], name);
+    assert.deepEqual(notes.filter(([, code]) => code !== 'IOS_TARGET_RAISED').map(([severity, code]) => [severity, code]), /janela/.test(name) ? [['warn', 'IOS_SCENES_OWED']] : [], name);
   }
 });
 
@@ -70,7 +83,7 @@ test('um arquivo que é link para fora da cópia nunca é escrito', { skip: proc
   t.after(() => rm(outside, { recursive: true, force: true }));
   const inCopy = path.join(work, 'ios/App/App/AppDelegate.swift'), own = path.join(outside, 'AppDelegate.swift');
   await rename(inCopy, own); await symlink(own, inCopy);
-  await fitToXcode(work, XCODE_27);
+  await fitting(work, XCODE_27).fit();
   assert.equal(await readFile(own, 'utf8'), DELEGATE);
   assert.equal(await readFile(path.join(work, 'ios/App/App/Info.plist'), 'utf8'), plist());
 });

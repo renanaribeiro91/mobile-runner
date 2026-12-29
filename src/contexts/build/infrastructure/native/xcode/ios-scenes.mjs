@@ -19,28 +19,27 @@ async function plistFiles(root) {
  * An app compiled by Xcode 27 is closed by iOS 27 at launch unless it adopts scenes, which Capacitor projects only do from 8.5 on. The session's copy adopts them
  * with the app's own storyboard; the person's project is never written. An app with scenes of its own, with a window it builds itself or that is not the Capacitor
  * template is left as it is. Safe to repeat: a second pass finds the scenes there.
- * @param {string} work the session's copy @param {string | null} xcode what `xcodebuild -version` says @returns {Promise<boolean>} whether the copy changed
+ * @param {string} work the session's copy @param {string | null} xcode what `xcodebuild -version` says @returns {Promise<'adopted' | 'own-window' | null>} what was done, or that only the project can do it; null when nothing is owed
  */
 export async function adoptScenes(work, xcode) {
-  if (!(Number(/^Xcode (\d+)/.exec(xcode ?? '')?.[1]) >= SCENES_XCODE)) return false;
+  if (!(Number(/^Xcode (\d+)/.exec(xcode ?? '')?.[1]) >= SCENES_XCODE)) return null;
   const root = path.join(work, 'ios/App'), file = path.join(root, 'App/AppDelegate.swift');
   const swift = await read(file);
-  if (swift === null) return false;
+  if (swift === null) return null;
   const code = codeOf(swift);
-  if (!/@(?:UIApplicationMain|main)\s+(?:public |final )*class AppDelegate\b/.test(code) || !/\bvar window: UIWindow\?/.test(code) || OWN_WINDOW.test(code) || OWN_SCENES.test(code)) return false;
+  if (!/@(?:UIApplicationMain|main)\s+(?:public |final )*class AppDelegate\b/.test(code) || !/\bvar window: UIWindow\?/.test(code) || OWN_SCENES.test(code)) return null;
   const sources = (await readdir(path.join(root, 'App'), { recursive: true }).catch(() => /** @type {string[]} */ ([]))).filter(name => name.endsWith('.swift') && name !== 'AppDelegate.swift');
-  for (const name of sources) if (OWN_SCENES.test(codeOf(await read(path.join(root, 'App', name)) ?? ''))) return false;
+  for (const name of sources) if (OWN_SCENES.test(codeOf(await read(path.join(root, 'App', name)) ?? ''))) return null;
   /** @type {[string, string][]} */
   const changes = [];
   for (const plist of await plistFiles(root)) {
     const text = await read(plist), storyboard = /<key>UIMainStoryboardFile<\/key>\s*<string>([^<]+)<\/string>/.exec(text ?? '')?.[1];
     if (text === null || !storyboard) continue;
-    if (text.includes('UIApplicationSceneManifest')) return false;
+    if (text.includes('UIApplicationSceneManifest')) return null;
     const end = text.search(/<\/dict>\s*<\/plist>\s*$/);
     if (end >= 0) changes.push([plist, text.slice(0, end) + sceneManifest(storyboard) + text.slice(end)]);
   }
-  return changes.length > 0 && writeInCopy(work, [[file, swift + SCENE_DELEGATE], ...changes]);
+  if (!changes.length) return null;
+  if (OWN_WINDOW.test(code)) return 'own-window';
+  return await writeInCopy(work, [[file, swift + SCENE_DELEGATE], ...changes]) ? 'adopted' : null;
 }
-
-/** Whether the scenes in the copy are the Runner's. @param {string} work */
-export const runnerScenes = async work => (await read(path.join(work, 'ios/App/App/AppDelegate.swift')))?.includes('class RunnerSceneDelegate') ?? false;

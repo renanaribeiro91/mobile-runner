@@ -13,6 +13,7 @@ import { freeOrUnknown, gradleCommand, podStep, prepareCompile, xcodeCommand } f
 import { nativeEnv } from './native-env.mjs';
 import { runNativeStep } from '../steps/native-step-run.mjs';
 import { nativeSteps } from '../steps/native-steps.mjs';
+import { createXcodeFit } from '../../xcode/fit-to-xcode.mjs';
 import { carryNativeProject } from '../../branch/local-files.mjs';
 import { curlStallGuard } from '../repair/pod-download.mjs';
 import { CREDENTIAL_FILES } from './native-build.constants.mjs';
@@ -38,7 +39,7 @@ async function applyJdk(work, childEnv, log, install) {
 }
 
 /** Runs every step in the isolated workspace; the first non-zero exit fails the build with its step. */
-export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier, installJava = installMissingJdk }) {
+export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, fitToXcode, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier, installJava = installMissingJdk }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
   const source = await loginEnv();
   const childEnv = nativeEnv({ nodePath, env, source });
@@ -54,7 +55,7 @@ export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, s
   const repairs = [];
   let variant;
   const job = { work, platform, stage, flavorByStage, profile, physicalDevice, signingTeam, localSource, env, childEnv, freeBytes, beforeCompile, learnSecrets: secrets.learn, sessionRoot, nodePath, npmCliPath,
-    cliPath: () => angularCliPath(work, sessionRoot), ciGiven: source.CI !== undefined || env.CI !== undefined, secretValues: secrets.values, logStore, log, signal, idleMs, beautifier: () => beautifier, policy: createRepairPolicy(), repairs };
+    cliPath: () => angularCliPath(work, sessionRoot), ciGiven: source.CI !== undefined || env.CI !== undefined, secretValues: secrets.values, logStore, log, signal, idleMs, beautifier: () => beautifier, policy: createRepairPolicy(), repairs, fitToXcode: fitToXcode ?? createXcodeFit({ work, tell: log }) };
   try {
     if (localSource && await carryNativeProject({ from: localSource, to: work, platform }).catch(() => 0)) await log('info', 'NATIVE_PROJECT_LOCAL', `O projeto nativo ${platform === 'ios' ? 'do iPhone' : 'do Android'} da sua pasta foi usado como ponto de partida, como no ${platform === 'ios' ? 'Xcode' : 'Android Studio'}.`);
     for (const [index, declared] of steps.entries()) {

@@ -13,7 +13,7 @@ import { createNativeDevice } from '../device/native-device.mjs';
 
 /** Android and iPhone: build, install, open and follow the app. */
 export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostFor, hostProfile, present, whileConnected, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
-  const { trackInputs, buildApp } = createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root });
+  const { trackInputs, buildApp } = createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root, runnerNote });
   const { installToKeep, openForSession, awaitFirstScreen } = createAppOnDevice({ devices, endPhase, firstScreenMs, installOptions, noteInstall, persistExtra, phase, root, watchLateFirstScreen, whileConnected });
   const { followConsole } = createAppConsole({ devices, notePage, observeApp, phase, recordObserved, routeKnown });
   const { enableRecovery } = createNativeRecovery({ closeControl, closeRoutes, deviceBack, devices, emulatorDns, hostFor, networkPollMs, networkRecheckMs, phase, restartDevServer, root });

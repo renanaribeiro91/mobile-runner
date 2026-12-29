@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { nativeBuildKey } from '../../../../../build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../../../../../build/infrastructure/artifacts/native-inputs.mjs';
-import { fitToXcode } from '../../../../../build/infrastructure/native/xcode/fit-to-xcode.mjs';
+import { createXcodeFit } from '../../../../../build/infrastructure/native/xcode/fit-to-xcode.mjs';
 import { androidToolchain } from '../../../../../build/infrastructure/native/projects/java-requirement.mjs';
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
 import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
@@ -12,12 +12,13 @@ import { installMissingJdk } from '../../../../../toolchain/infrastructure/insta
 import { expandedSteps } from '../../web/dev-server.mjs';
 
 /** The Android or iPhone app of a session: compiled once per native project and address, reused after that. */
-export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root }) {
+export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root, runnerNote }) {
   // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
   function trackInputs({ entry, intent, signal, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
     const inputs = {};
     // Before the first reading: what the copy gets for Xcode is part of what is compiled, and an app compiled without it is not reused.
-    const ready = intent.platform === 'ios' ? fitToXcode(workspace) : Promise.resolve();
+    entry.fitToXcode = intent.platform === 'ios' ? createXcodeFit({ work: workspace, tell: (...note) => runnerNote(entry, ...note) }) : undefined;
+    const ready = Promise.resolve(entry.fitToXcode?.());
     ready.catch(() => {});
     entry.nativeInputsFor = live => inputs[live] ??= ready.then(() => nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
       steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
@@ -33,7 +34,7 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
     const { entry, intent, context, context: { workspace, node, env: profileEnv }, runProfile, observed, buildSignal } = job;
     const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
       flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
-      profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal,
+      profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal, fitToXcode: entry.fitToXcode,
       physicalDevice: isPhysicalIos(job.liveTarget?.id ?? intent.device), signingTeam: async () => buildSigningTeam((await getSettings(root)).iosSigningTeam ?? undefined), localSource: context.repository?.checkoutPath,
       ...(live || observed ? { beforeCompile: async () => {
         await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
