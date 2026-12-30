@@ -30,6 +30,18 @@ test('cache instala sem scripts, remove npmrc, reutiliza e isola cópia nativa',
   assert(!(await readdir(path.join(root, 'deps', first.key))).includes('.npmrc'));
 });
 
+test('app sem dependências, em que o npm não cria node_modules, instala e reaproveita a cópia guardada', async t => {
+  const root = await fixture(t), script = path.join(root, 'npm.cjs'), calls = path.join(root, 'calls');
+  await writeFile(script, `require('node:fs').appendFileSync(${JSON.stringify(calls)},'x');`);
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  for (const mode of ['web', 'native']) {
+    const workspace = path.join(root, mode); await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{"name":"sem-dependencias"}');
+    const { nodeModulesPath } = await ensureDependencies(workspace, node, 'https://registry.example/', { root, mode });
+    assert.deepEqual(await readdir(nodeModulesPath), []);
+  }
+  assert.equal(await readFile(calls, 'utf8'), 'x');
+});
+
 test('falha de instalação apaga configuração temporária e não deixa cache completo', async t => {
   const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace);
   await writeFile(path.join(workspace, 'package.json'), '{}');

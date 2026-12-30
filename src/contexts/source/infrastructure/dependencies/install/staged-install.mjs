@@ -1,6 +1,6 @@
 import yaml from 'js-yaml';
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
@@ -91,7 +91,8 @@ export async function installDependencies({ key, flags, node, registry, request,
     const { file, args } = await installerCommand({ install, locked: !request.lockfileAbsent, node, root, config, signal });
     await runWithCleanCache(() => config.withNpmrc(temp, () => runInstaller(file, args, { cwd: temp, env: config.env(temp, node.nodePath, install.berry), signal })), { install, root });
     for (const copy of packages) await assertUnchanged(copy);
-    await access(path.join(temp, 'node_modules'));
+    // An app with no dependencies: npm ends well and leaves no folder.
+    await mkdir(path.join(temp, 'node_modules'), { recursive: true });
     const marker = await open(path.join(temp, '.complete'), 'wx', 0o600);
     await marker.close();
     await rename(temp, await ownedPath(root, `deps/${key}`));
