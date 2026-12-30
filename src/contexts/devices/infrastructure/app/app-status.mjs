@@ -4,15 +4,19 @@ import { run } from '../connection/command/device-command.mjs';
 import { isPhysicalIos, physicalAppProcess } from '../ios/device/devicectl/physical-iphone.mjs';
 import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
 import { physicalAppStatus } from '../ios/device/app/iphone-app.mjs';
-import { simulatorAppRunning, simulatorBooted } from '../ios/simulator/window/simulator.mjs';
+import { simulatorAppPid, simulatorBooted } from '../ios/simulator/window/simulator.mjs';
 import { adbPhones, reconnectWireless } from '../android/adb/adb-address.mjs';
+
+/** The process of the app in a Simulator; nothing when it is closed or the Simulator could not be asked. */
+export async function simulatorAppProcess(device, appId) {
+  return simulatorAppPid(await run(await xcrun(), ['simctl', 'spawn', device, 'launchctl', 'list'], 10000).catch(() => ''), appId);
+}
 
 /** Whether the app runs: `true` or `false` when detected, `undefined` when the device could not be asked (an iPhone whose devicectl failed), which never counts as "closed". */
 export async function stillRunning(platform, device, appId, ctl = devicectl) {
   if (platform === 'android') return /^\d+/.test(await appPid(await androidTool('adb'), device, appId));
   if (isPhysicalIos(device)) return physicalAppProcess(device, appId, ctl).then(Boolean, () => undefined);
-  const listing = await run(await xcrun(), ['simctl', 'spawn', device, 'launchctl', 'list'], 10000).catch(() => '');
-  return simulatorAppRunning(listing, appId);
+  return await simulatorAppProcess(device, appId) !== undefined;
 }
 
 /**

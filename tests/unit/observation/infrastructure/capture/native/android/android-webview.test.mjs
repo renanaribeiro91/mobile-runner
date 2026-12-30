@@ -149,3 +149,24 @@ test('quando o processo do app muda, a busca volta ao ritmo base e o recuo nunca
   assert.ok(first > 0);
   assert.ok(calls[first + 1].at - calls[first].at < 60 + 35, `depois da troca a espera volta a ~60 ms: ${gaps.slice(first - 1).join(', ')}`);
 });
+
+test('com mais de uma página no app, liga na que está à vista; sem essa informação, na primeira página web', async () => {
+  const page = (/** @type {string} */ name, /** @type {any} */ description, url = 'http://localhost/') => ({ type: 'page', url, webSocketDebuggerUrl: `ws://localhost:40123/devtools/page/${name}`, ...(description ? { description: typeof description === 'string' ? description : JSON.stringify(description) } : {}) });
+  const shown = { attached: true, empty: false, visible: true }, covered = { attached: true, empty: true, visible: false }, loose = { attached: false, empty: true, visible: true };
+  const run = async (_file, args) => args.includes('pidof') ? '4321\n' : args.includes('/proc/net/unix') ? UNIX : args.includes('tcp:0') ? '40123\n' : '';
+  for (const [pages, chosen] of [
+    [[page('A', covered), page('B', shown)], 'B'],
+    [[page('A', loose), page('B', shown)], 'B'],
+    [[page('A', covered), page('B', shown, 'file:///app/index.html')], 'B'],
+    [[page('A', shown, 'about:blank'), page('B', covered)], 'B'],
+    [[page('A', undefined, 'about:blank'), page('B')], 'B'],
+    [[page('A', 'texto que não é JSON'), page('B')], 'A'],
+    [[page('A', covered), page('B', covered)], 'A'],
+  ]) {
+    FakeSocket.instances.length = 0;
+    const observer = startAndroidObserver({ adb: '/sdk/adb', serial: 'emulator-5554', appId: 'br.com.app', run, record() {}, pollMs: 20, WebSocketImpl: FakeSocket, fetchJson: async () => pages });
+    await new Promise(resolve => setTimeout(resolve, 40));
+    await observer.stop();
+    assert.equal(FakeSocket.instances[0].url.at(-1), chosen, JSON.stringify(pages));
+  }
+});

@@ -55,6 +55,13 @@ function pageWalker(request) {
     for (let i = 0; i < children.length && budget.left > 0; i++) { const part = textOf(children[i], budget); if (part) parts.push(part); }
     return parts.join(' ');
   }
+  // A label around its field also holds what the field shows (the options of a list, the text already written): only the label's own words are the name.
+  function labelText(label) {
+    const texts = label.ownerDocument.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    let words = '';
+    while (texts.nextNode()) if (!texts.currentNode.parentElement.closest('select, textarea, script, style')) words += texts.currentNode.data;
+    return collapse(words);
+  }
   function nameOf(el, role) {
     const label = el.getAttribute('aria-label');
     if (label) return collapse(label);
@@ -64,7 +71,8 @@ function pageWalker(request) {
       const joined = by.split(' ').map((id) => { const target = root.getElementById ? root.getElementById(id) : null; return target ? collapse(target.textContent || '') : ''; }).filter(Boolean).join(' ');
       if (joined) return joined;
     }
-    if (el.labels?.length) return collapse(el.labels[0].textContent || '');
+    const words = el.labels?.length ? labelText(el.labels[0]) : '';
+    if (words) return words;
     const alt = el.getAttribute('alt') || el.getAttribute('title') || el.getAttribute('placeholder');
     if (alt) return collapse(alt);
     if (el.tagName === 'INPUT' && INPUT_ROLES[(el.getAttribute('type') || '').toLowerCase()] === 'button' && el.value) return collapse(String(el.value));

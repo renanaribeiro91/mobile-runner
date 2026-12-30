@@ -99,6 +99,17 @@ test('o leitor atravessa shadow root aberto, slot e iframe da mesma origem, e ma
   } finally { await context.close(); }
 });
 
+test('o rótulo em volta do campo dá só o nome dele, sem as opções nem o que está escrito dentro', async () => {
+  const { control, tab, context } = await open();
+  try {
+    await tab.evaluate(() => { const form = document.createElement('form'); form.innerHTML = '<label>Estado<select><option>Escolha</option><option>Bahia</option></select></label><label>Recado<textarea>Olá</textarea></label><label><select title="País"><option>Brasil</option></select></label>'; document.body.prepend(form); });
+    const seen = await control.observe({ format: 'json', scope: 'all', maxNodes: 1000 });
+    expect(find(seen.nodes, 'combobox', 'Estado')).toBeTruthy();
+    expect(find(seen.nodes, 'textbox', 'Recado')).toBeTruthy();
+    expect(find(seen.nodes, 'combobox', 'País')).toBeTruthy();
+  } finally { await context.close(); }
+});
+
 test('lista longa vira resumo e o texto compacto cita ref, papel, nome, retângulo e origem', async () => {
   const { control, context } = await open();
   try {

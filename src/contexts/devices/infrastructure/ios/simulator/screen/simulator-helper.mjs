@@ -17,7 +17,12 @@ guard arguments.count > 2 else { fail("usage") }
 let every = 1 / (Double(arguments[2]) ?? 60)
 let developer = ProcessInfo.processInfo.environment["DEVELOPER_DIR"] ?? (try? FileManager.default.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link")) ?? "/Applications/Xcode.app/Contents/Developer"
 guard dlopen("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator", RTLD_NOW) != nil else { fail("unsupported") }
-let kit = dlopen(developer + "/Library/PrivateFrameworks/SimulatorKit.framework/SimulatorKit", RTLD_NOW)
+// Xcode 27.3 moved it from the developer folder to the shared one.
+let kit = ["/Library/PrivateFrameworks", "/../SharedFrameworks"].lazy.compactMap { dlopen(developer + $0 + "/SimulatorKit.framework/SimulatorKit", RTLD_NOW) }.first
+typealias Message = @convention(c) (UnsafePointer<CGPoint>, UnsafePointer<CGPoint>?, UInt32, UInt, CGSize, UInt64) -> UnsafeMutableRawPointer?
+let message = kit.flatMap { dlsym($0, "IndigoHIDMessageForMouseNSEvent") }.map { unsafeBitCast($0, to: Message.self) }
+func look() { FileHandle.standardError.write("look\n".data(using: .utf8)!) }
+if message == nil { look() }
 
 func call<T>(_ target: AnyObject, _ name: String, as type: T.Type) -> (T, Selector) {
   let selector = NSSelectorFromString(name)
@@ -63,8 +68,6 @@ let (watch, watchName) = call(screen, "registerScreenCallbacksWithUUID:callbackQ
 watch(screen, watchName, NSUUID(), work, unsafeBitCast(frame, to: AnyObject.self), unsafeBitCast(surfaces, to: AnyObject.self), unsafeBitCast(properties, to: AnyObject.self))
 work.async(execute: write)
 
-typealias Message = @convention(c) (UnsafePointer<CGPoint>, UnsafePointer<CGPoint>?, UInt32, UInt, CGSize, UInt64) -> UnsafeMutableRawPointer?
-let message = kit.flatMap { dlsym($0, "IndigoHIDMessageForMouseNSEvent") }.map { unsafeBitCast($0, to: Message.self) }
 let hand: AnyObject? = {
   guard message != nil, let type = NSClassFromString("_TtC12SimulatorKit24SimDeviceLegacyHIDClient") as? NSObject.Type, let made = (type as AnyObject).perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() else { return nil }
   let (open, openName) = call(made, "initWithDevice:error:", as: (@convention(c) (AnyObject, Selector, AnyObject, UnsafeMutablePointer<NSError?>?) -> AnyObject?).self)
@@ -81,7 +84,7 @@ func touch(_ kind: UInt, _ x: Double, _ y: Double) {
   let (send, sendName) = call(hand, "sendWithMessage:freeWhenDone:completionQueue:completion:", as: (@convention(c) (AnyObject, Selector, UnsafeMutableRawPointer, Bool, DispatchQueue?, AnyObject?) -> Void).self)
   send(hand, sendName, event, true, nil, nil)
 }
-if hand == nil { FileHandle.standardError.write("look\n".data(using: .utf8)!) }
+if message != nil && hand == nil { look() }
 // A still screen draws nothing new: the empty line says the Simulator is still there, and one that was shut down ends the picture.
 Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
   guard (device.value(forKey: "state") as? NSNumber)?.intValue == 3 else { fail("off") }

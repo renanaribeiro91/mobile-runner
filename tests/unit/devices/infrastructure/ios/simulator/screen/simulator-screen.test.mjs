@@ -66,7 +66,7 @@ test('um simulador desligado ou reiniciando não conta como impossível de mostr
   assert.equal(screens.shows(UDID), true);
 });
 
-test('o programa do simulador compila de verdade com o Xcode deste Mac e recusa um simulador que não existe', { timeout: 200000 }, async t => {
+test('o programa do simulador compila de verdade com o Xcode deste Mac, acha nele o toque e recusa um simulador que não existe', { timeout: 200000 }, async t => {
   if (!await access('/Library/Developer/PrivateFrameworks/CoreSimulator.framework').then(() => true, () => false)) { t.skip('só num Mac com Xcode'); return; }
   const root = await mkdtemp(path.join(tmpdir(), 'mr-sim-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -74,4 +74,5 @@ test('o programa do simulador compila de verdade com o Xcode deste Mac e recusa 
   const { code, said } = await new Promise(resolve => execFile(binary, [UDID, '60'], { timeout: 60000 }, (error, _out, stderr) => resolve({ code: error?.code, said: stderr })));
   assert.equal(code, 2);
   assert.match(said, /missing/);
+  assert.doesNotMatch(said, /look/, 'o Xcode deste Mac tem o toque do Simulador');
 });

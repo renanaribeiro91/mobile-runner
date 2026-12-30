@@ -1,4 +1,5 @@
 import { isPhysicalIos, physicalUdid } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
+import { simulatorAppProcess } from '../../../../../devices/infrastructure/app/app-status.mjs';
 import { androidTool } from '../../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { startAndroidObserver } from '../../native/android/android-webview.mjs';
 import { startIosObserver } from '../../native/ios/ios-inspector.mjs';
@@ -34,5 +35,5 @@ function startWebObserver({ platform, device, appId, record, log, onUnavailable,
     ? async () => { const udid = await physicalUdid(device); if (!udid) throw new Error('DEVICE_NOT_CONNECTED'); return openDeviceSocket({ udid }); }
     : () => openSimulatorSocket(run, { udid: device });
   // Only a physical iPhone can have Web Inspector switched off; the Simulator needs nothing.
-  return startIosObserver({ openSocket, bundleId: appId, record, log, onPage, signal, ...(isPhysicalIos(device) ? { onUnavailable } : {}) });
+  return startIosObserver({ openSocket, bundleId: appId, record, log, onPage, signal, ...(isPhysicalIos(device) ? { onUnavailable } : { appPid: () => simulatorAppProcess(device, appId) }) });
 }

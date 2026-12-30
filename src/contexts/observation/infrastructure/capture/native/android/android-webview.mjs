@@ -8,6 +8,11 @@ import { SOCKET, POLL_MS, BACKOFF_FACTOR, ATTACH_MS, SILENT_POLLS } from './andr
 /** The DevTools sockets an Android device lists, by app pid (`@webview_devtools_remote_<pid>`). */
 export const devtoolsPids = listing => [...listing.matchAll(SOCKET)].map(match => match[1]);
 
+/** Whether the device says this page is on the screen. A covered page still calls itself visible, so only the listing tells; an older WebView says nothing. */
+function onScreen({ description }) {
+  try { const { attached, visible, empty } = JSON.parse(description); return attached && visible && !empty; } catch { return false; }
+}
+
 /**
  * Records what the Capacitor app prints and requests on an Android device, for as long as the session runs: finds the app's
  * WebView DevTools socket, forwards it to a local port, reads it with the shared collector and removes the forward when it
@@ -37,7 +42,9 @@ export function startAndroidObserver({ adb, serial, appId, run, record, log = ()
   }
   async function findPage(port) {
     const pages = (await fetchJson(`http://127.0.0.1:${port}/json`)).filter(target => target.type === 'page' && target.webSocketDebuggerUrl);
-    return pages.find(target => /^https?:/.test(target.url ?? '')) ?? pages[0];
+    const shown = pages.filter(target => onScreen(target) && target.url !== 'about:blank');
+    const candidates = shown.length ? shown : pages;
+    return candidates.find(target => /^https?:/.test(target.url ?? '')) ?? candidates[0];
   }
 
   /** Opens the page's connection and starts collecting; stopping, or a socket that never answers, closes it: nothing here waits forever. */

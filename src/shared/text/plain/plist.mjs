@@ -48,7 +48,12 @@ export function encodeBinary(root) {
   };
   add(root);
   const REF = 4;
-  const head = (type, length) => length < 15 ? Buffer.from([(type << 4) | length]) : Buffer.concat([Buffer.from([(type << 4) | 15, 0x11]), Buffer.from([length >> 8, length & 255])]);
+  const head = (type, length) => {
+    if (length < 15) return Buffer.from([(type << 4) | length]);
+    const bytes = Buffer.from([(type << 4) | 15, 0x12, 0, 0, 0, 0]);
+    bytes.writeUInt32BE(length, 2);
+    return bytes;
+  };
   const refs = list => Buffer.concat(list.map(ref => { const out = Buffer.alloc(REF); out.writeUInt32BE(ref); return out; }));
   const chunks = [Buffer.from(MAGIC, 'latin1')], offsets = [];
   let size = 8;

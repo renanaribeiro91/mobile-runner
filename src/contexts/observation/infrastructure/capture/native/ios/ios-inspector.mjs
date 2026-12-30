@@ -14,20 +14,26 @@ const isWebPage = page => !page.WIRTypeKey || /WebPage|Page|JavaScript/i.test(pa
  * transport (Simulator unix socket, or the device through usbmuxd). While nothing attaches, `onUnavailable(reason)` is told each time the reason changes:
  * `transport` (the inspector could not be opened), `cable` (the device is not on the cable, the only path to its inspector), `no-app` (the inspector does not list the app: Web Inspector off or the app closed) or `no-page`
  * (the app is listed but its WebView has not loaded a page yet). Recording starts by itself as soon as the page appears.
- * @param {{ openSocket(): Promise<import('node:net').Socket>, bundleId: string, record(events: object[]): void, log?(message: string): void,
+ * `appPid` tells the app's process in a Simulator, whose inspector does not list bundle ids.
+ * @param {{ openSocket(): Promise<import('node:net').Socket>, bundleId: string, appPid?(): Promise<string | undefined>, record(events: object[]): void, log?(message: string): void,
  *   onUnavailable?(reason: 'transport' | 'cable' | 'no-app' | 'no-page'): void, onPage?(attached: boolean): void, signal?: AbortSignal, pollMs?: number, settleMs?: number, findTries?: number, commandTimeoutMs?: number }} options
  */
-export function startIosObserver({ openSocket, bundleId, record, log = () => {}, onUnavailable = () => {}, onPage = () => {}, signal, pollMs = POLL_MS, settleMs = 1500, findTries = 225, commandTimeoutMs = COMMAND_TIMEOUT_MS }) {
+export function startIosObserver({ openSocket, bundleId, appPid = async () => undefined, record, log = () => {}, onUnavailable = () => {}, onPage = () => {}, signal, pollMs = POLL_MS, settleMs = 1500, findTries = 225, commandTimeoutMs = COMMAND_TIMEOUT_MS }) {
   const stopped = new AbortController();
   if (signal?.aborted) stopped.abort(); else signal?.addEventListener('abort', () => stopped.abort(), { once: true });
   let announced = false, reported = false, told, current;
-  /** The app's id in the inspector, looked for until it shows up. The Simulator names apps `process-<name>` instead of their bundle id: then the app that is not Apple's is ours, but only when it is the only one. */
+  /** The app's id in the inspector, looked for until it shows up. The Simulator names apps `process-<name>` instead of their bundle id, and some of Apple's own services come that way too: then the process says which is ours. Without it, the app that is not Apple's is, but only when it is the only one. */
   async function findApp(apps) {
+    let asked, pid;
     for (let tries = 0; tries < findTries && !stopped.signal.aborted; tries++) {
       await wait(200, stopped.signal);
-      const others = [...apps].filter(([, app]) => !/com\.apple\./.test(app.WIRApplicationBundleIdentifierKey ?? ''));
-      const found = [...apps].find(([, app]) => app.WIRApplicationBundleIdentifierKey === bundleId) ?? (others.length === 1 ? others[0] : undefined);
-      if (found) return found[0];
+      const named = [...apps].find(([, app]) => app.WIRApplicationBundleIdentifierKey === bundleId);
+      if (named) return named[0];
+      const others = [...apps.keys()].filter(id => !/com\.apple\./.test(apps.get(id).WIRApplicationBundleIdentifierKey ?? ''));
+      // Asked again only when the listing changes: it is a new process on the Mac each time.
+      if (others.length && asked !== others.join()) { asked = others.join(); pid = await appPid(); }
+      const ours = pid ? others.find(id => id === `PID:${pid}`) : others.length === 1 ? others[0] : undefined;
+      if (ours) return ours;
     }
     return undefined;
   }

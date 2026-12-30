@@ -16,9 +16,10 @@ export async function simulatorBooted(device, { read = run } = {}) {
 }
 
 /** `launchctl list` keeps a crashed app listed with "-" as its pid: only a numeric pid means it is running. The whole id counts: `a.b.dev` open is not `a.b` open. */
-export function simulatorAppRunning(listing, appId) {
-  return listing.split(/\r?\n/).some(line => /^\d+\s/.test(line) && line.includes(`UIKitApplication:${appId}[`));
+export function simulatorAppPid(listing, appId) {
+  return listing.split(/\r?\n/).find(line => /^\d+\s/.test(line) && line.includes(`UIKitApplication:${appId}[`))?.match(/^\d+/)?.[0];
 }
+export const simulatorAppRunning = (listing, appId) => simulatorAppPid(listing, appId) !== undefined;
 
 /** Opens the Simulator app on a device that is already running, without restarting anything. */
 export async function openSimulatorWindow(udid, { exec = run, platform = process.platform } = {}) {
