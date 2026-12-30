@@ -50,7 +50,7 @@ async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.a
         const length = pending.readUInt32BE(0), message = decodeBinary(pending.subarray(4, 4 + length)); pending = pending.subarray(4 + length);
         argumentOf = message.__argument; seen.push(message.__selector);
         if (message.__selector === '_rpc_getConnectedApplications:') socket.write(frame('_rpc_reportConnectedApplicationList:', { WIRApplicationDictionaryKey: { ...extraApps, 'PID:1': { WIRApplicationIdentifierKey: 'PID:1', WIRApplicationBundleIdentifierKey: bundleKey } } }));
-        else if (message.__selector === '_rpc_forwardGetListing:') socket.write(frame('_rpc_applicationSentListing:', { WIRApplicationIdentifierKey: 'PID:1', WIRListingKey: withPage ? Object.fromEntries(pageIds.map(id => [id, { WIRPageIdentifierKey: id, WIRTypeKey: 'WIRTypeWebPage', WIRURLKey: `capacitor://localhost/${id}` }])) : {} }));
+        else if (message.__selector === '_rpc_forwardGetListing:') socket.write(frame('_rpc_applicationSentListing:', { WIRApplicationIdentifierKey: 'PID:1', WIRListingKey: (typeof withPage === 'function' ? withPage() : withPage) ? Object.fromEntries(pageIds.map(id => [id, { WIRPageIdentifierKey: id, WIRTypeKey: 'WIRTypeWebPage', WIRURLKey: `capacitor://localhost/${id}` }])) : {} }));
         else if (message.__selector === '_rpc_forwardSocketSetup:') { seen.push(`page:${message.__argument.WIRPageIdentifierKey}`); toApp({ method: 'Target.targetCreated', params: { targetInfo: { targetId: 'frame-9', type: 'frame' } } }); toApp({ method: 'Target.targetCreated', params: { targetInfo: { targetId: 'page-1', type: 'page' } } }); }
         else if (message.__selector === '_rpc_forwardSocketData:') {
           const outer = JSON.parse(Buffer.from(argumentOf.WIRSocketDataKey).toString());
@@ -70,7 +70,8 @@ async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.a
   });
   const file = path.join(directory, 'inspector.socket');
   await new Promise(resolve => server.listen(file, resolve));
-  return { file, seen, emit: message => { for (const socket of sockets) socket.write(frame('_rpc_applicationSentData:', { WIRApplicationIdentifierKey: 'PID:1', WIRMessageDataKey: Buffer.from(JSON.stringify(message)) })); }, open: () => sockets.size, drop: () => { for (const socket of sockets) socket.destroy(); }, close: () => { for (const socket of sockets) socket.destroy(); server.close(); } };
+  const tell = (selector, argument) => { for (const socket of sockets) socket.write(frame(selector, argument)); };
+  return { file, seen, tell, emit: message => { for (const socket of sockets) socket.write(frame('_rpc_applicationSentData:', { WIRApplicationIdentifierKey: 'PID:1', WIRMessageDataKey: Buffer.from(JSON.stringify(message)) })); }, open: () => sockets.size, drop: () => { for (const socket of sockets) socket.destroy(); }, close: () => { for (const socket of sockets) socket.destroy(); server.close(); } };
 }
 
 test('pelo Web Inspector, grava console e rede completos do app, reconecta e para sem deixar conexão', async t => {
@@ -111,6 +112,43 @@ test('a página do app que morre (o alvo em uso some) avisa que perdeu a página
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.deepEqual(pages, [true, true, false, true]);
   await observer.stop();
+});
+
+test('app reaberto: o console volta assim que a página existe, sem esperar o ritmo da busca nem o prazo dos aparelhos antigos', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wir-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  let ready = true;
+  const inspector = await fakeInspector(dir, { withPage: () => ready }); t.after(() => inspector.close());
+  const observer = startIosObserver({ openSocket: async () => net.createConnection(inspector.file), bundleId: 'br.com.app', record() {}, pollMs: 3000, settleMs: 3000 });
+  t.after(() => observer.stop());
+  const attached = async (other, limit) => { const from = Date.now(); while ((!observer.page() || observer.page() === other) && Date.now() - from < limit) await new Promise(resolve => setTimeout(resolve, 10)); return observer.page(); };
+  const first = await attached(undefined, 1500);
+  assert.ok(first, 'a página que já se apresentou não espera o prazo inteiro');
+  ready = false; inspector.drop();
+  setTimeout(() => { ready = true; }, 300);
+  const second = await attached(first, 1500);
+  assert.ok(second && second !== first, 'a página que aparece um instante depois é achada na mesma busca');
+});
+
+test('app fechado e aberto de novo: a mesma conexão grava a nova abertura, com uma identidade só, e outro app que fecha não interrompe nada', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wir-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const inspector = await fakeInspector(dir); t.after(() => inspector.close());
+  const logs = []; let opened = 0;
+  const observer = startIosObserver({ openSocket: async () => { opened++; return net.createConnection(inspector.file); }, bundleId: 'br.com.app', record() {}, log: message => logs.push(message), pollMs: 3000, settleMs: 3000 });
+  t.after(() => observer.stop());
+  const until = async (done, limit = 1500) => { for (const end = Date.now() + limit; !done() && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 10)); return done(); };
+  const app = { WIRApplicationIdentifierKey: 'PID:1', WIRApplicationBundleIdentifierKey: 'br.com.app' };
+  assert.ok(await until(() => observer.page()));
+  const first = observer.page();
+  inspector.tell('_rpc_applicationDisconnected:', { WIRApplicationIdentifierKey: 'PID:7' });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(observer.page(), first, 'outro app que fecha não é o da sessão');
+  inspector.tell('_rpc_applicationDisconnected:', app);
+  assert.ok(await until(() => !observer.page()), 'app fechado não tem página');
+  inspector.tell('_rpc_applicationConnected:', app);
+  assert.ok(await until(() => observer.page() && observer.page() !== first), 'a nova abertura é gravada');
+  assert.equal(opened, 1, 'a conexão com o inspetor é a mesma');
+  assert.equal(inspector.seen.filter(name => name === '_rpc_reportIdentifier:').length, 1);
+  assert.match(logs.at(-1), /reiniciou/);
 });
 
 test('sem página inspecionável avisa uma vez e começa sozinho quando a página aparece', async t => {
