@@ -42,6 +42,17 @@ test('app sem dependências, em que o npm não cria node_modules, instala e reap
   assert.equal(await readFile(calls, 'utf8'), 'x');
 });
 
+test('app com dependências, em que a instalação não deixa node_modules, falha e não fica guardado como pronto', async t => {
+  const root = await fixture(t), script = path.join(root, 'npm.cjs');
+  await writeFile(script, '');
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  for (const [name, declared] of Object.entries({ app: { devDependencies: { lib: '1.0.0' } }, membro: { workspaces: ['pacotes/*'] } })) {
+    const workspace = path.join(root, name); await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), JSON.stringify({ name, ...declared }));
+    await assert.rejects(ensureDependencies(workspace, node, 'https://registry.example/', { root, mode: 'web' }), { code: 'ENOENT' });
+    assert.deepEqual(await readdir(path.join(root, 'deps')), []);
+  }
+});
+
 test('falha de instalação apaga configuração temporária e não deixa cache completo', async t => {
   const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace);
   await writeFile(path.join(workspace, 'package.json'), '{}');

@@ -1,6 +1,6 @@
 import yaml from 'js-yaml';
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
@@ -10,7 +10,7 @@ import { cachesOf } from './dependency-installer.mjs';
 import { installerConfig } from './installer-config.mjs';
 import { runInstaller } from './run-installer.mjs';
 import { dependencyKey, projectDirs } from '../key/dependency-key.mjs';
-import { MANAGER_CONFIGS } from '../key/dependency-key.constants.mjs';
+import { DEPENDENCY_GROUPS, MANAGER_CONFIGS } from '../key/dependency-key.constants.mjs';
 import { installerCommand } from './installer-command.mjs';
 import { localFingerprint, stagedPairs, swapSpecs } from '../packages/local-packages.mjs';
 import { NEW_FILE } from '../../../../../shared/files/paths/owned-paths.constants.mjs';
@@ -73,6 +73,12 @@ async function runWithCleanCache(run, { install, root }) {
   }
 }
 
+/** An app with no dependencies is a valid one, and npm leaves no folder for it. */
+function asksForNothing({ bytes }) {
+  const manifest = JSON.parse(bytes);
+  return !manifest.workspaces && DEPENDENCY_GROUPS.every(group => !Object.keys(manifest[group] ?? {}).length);
+}
+
 async function assertUnchanged({ target, bytes, digest, swapped }) {
   const now = await localFingerprint(target, bytes, undefined, undefined, swapped ? { target: local => path.join(target, local) } : undefined);
   requireCondition(now.equals(digest), 'PREFLIGHT_STALE');
@@ -91,8 +97,9 @@ export async function installDependencies({ key, flags, node, registry, request,
     const { file, args } = await installerCommand({ install, locked: !request.lockfileAbsent, node, root, config, signal });
     await runWithCleanCache(() => config.withNpmrc(temp, () => runInstaller(file, args, { cwd: temp, env: config.env(temp, node.nodePath, install.berry), signal })), { install, root });
     for (const copy of packages) await assertUnchanged(copy);
-    // An app with no dependencies: npm ends well and leaves no folder.
-    await mkdir(path.join(temp, 'node_modules'), { recursive: true });
+    const modules = path.join(temp, 'node_modules');
+    if (packages.every(asksForNothing)) await mkdir(modules, { recursive: true });
+    await access(modules);
     const marker = await open(path.join(temp, '.complete'), 'wx', 0o600);
     await marker.close();
     await rename(temp, await ownedPath(root, `deps/${key}`));

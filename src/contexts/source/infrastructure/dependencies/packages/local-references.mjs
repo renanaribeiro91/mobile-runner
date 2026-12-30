@@ -2,6 +2,7 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { blockedName } from '../../git/working-copy/checked-files.mjs';
+import { DEPENDENCY_GROUPS } from '../key/dependency-key.constants.mjs';
 import { ARCHIVE } from './local-packages.constants.mjs';
 
 /** `external` (Desenvolver only): `target(local)` is where a package outside the project (or an archive) lives on this computer; the ones found land in `external.found`. */
@@ -31,7 +32,7 @@ export function localReferences(workspace, manifestBytes, lockBytes, external) {
     if (typeof value === 'string' && value.startsWith('file:')) { const found = resolveLocal(value, name); if (typeof found === 'string') roots.add(found); }
     else if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) collect(child, Array.isArray(value) ? name : key);
   }
-  for (const group of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const group of DEPENDENCY_GROUPS) {
     collect(manifest[group]);
   }
   collect(manifest.overrides);
