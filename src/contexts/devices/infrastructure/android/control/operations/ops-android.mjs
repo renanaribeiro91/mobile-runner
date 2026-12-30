@@ -1,7 +1,8 @@
 // @ts-check
+import { setTimeout as delay } from 'node:timers/promises';
 import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
-import { DOWNLOADS, PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
+import { CLEARED_TASK_ENDS_MS, DOWNLOADS, PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
 import { deviceFile } from '../../../files/device-file.mjs';
 import { COPY_PREFIX } from '../../../files/device-file.constants.mjs';
 import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
@@ -13,9 +14,9 @@ export const quoted = (/** @type {unknown} */ value) => `'${String(value).replac
  * What changes an Android device's own state, over adb only (nothing is installed on the device). Every command comes from the Android sources;
  * one the device does not have answers "unsupported" with the reason, never a silent no-op.
  * `adb(args, timeoutMs)` runs adb on this device; `emulator` tells a virtual device (console commands) from a real one.
- * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: () => string | undefined, attach?: (file: any, field?: number) => Promise<any> }} deps
+ * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: () => string | undefined, attach?: (file: any, field?: number) => Promise<any>, wait?: (ms: number) => Promise<any> }} deps
  */
-export function createAndroidOps({ adb, emulator, appId = () => undefined, attach = async () => undefined }) {
+export function createAndroidOps({ adb, emulator, appId = () => undefined, attach = async () => undefined, wait = delay }) {
   async function call(/** @type {string[]} */ args, timeoutMs = 15000) {
     let output;
     try { output = String(await adb(args, timeoutMs) ?? ''); }
@@ -36,7 +37,7 @@ export function createAndroidOps({ adb, emulator, appId = () => undefined, attac
     'app.terminate': { run: async (/** @type {any} */ { app }) => { await shell(['am', 'force-stop', needApp(app)]); } },
     'app.install': { run: async (/** @type {any} */ { path }) => { await call(['install', '-r', '-t', path], 300000); } },
     'app.uninstall': { run: async (/** @type {any} */ { app }) => { await shell(['pm', 'uninstall', needApp(app)]); } },
-    'app.clear_data': { run: async (/** @type {any} */ { app }) => { await shell(['pm', 'clear', needApp(app)]); } },
+    'app.clear_data': { run: async (/** @type {any} */ { app }) => { await shell(['pm', 'clear', needApp(app)]); await wait(CLEARED_TASK_ENDS_MS); } },
     'app.state': { run: async (/** @type {any} */ { app }) => {
       const pids = await shell(['pidof', needApp(app)]).then(output => output.trim(), () => '');
       return { app, running: /^\d+/.test(pids) };

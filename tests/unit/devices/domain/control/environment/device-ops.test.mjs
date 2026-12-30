@@ -16,7 +16,7 @@ const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const APP = 'br.com.exemplo.loja';
 /** An adb that records the argument lists it was given and answers like the device does; `answer(args)` can return text or throw. */
 const recorder = (answer = () => '') => { const calls = []; return { calls, adb: async (args, timeout) => { calls.push(args); return answer(args, timeout); } }; };
-const android = (options = {}, answer) => { const fake = recorder(answer); return { ...fake, ops: createAndroidOps({ adb: fake.adb, emulator: true, appId: () => APP, ...options }) }; };
+const android = (options = {}, answer) => { const fake = recorder(answer); return { ...fake, ops: createAndroidOps({ adb: fake.adb, emulator: true, appId: () => APP, wait: async () => {}, ...options }) }; };
 const deviceControl = (ops, extra = {}) => createDeviceControl({ operations: ops, platform: 'android', ...extra });
 
 test('os parâmetros são validados por kind+op: faltando, sobrando, tipo e faixa', () => {
@@ -42,6 +42,13 @@ test('Android: o arquivo vai para Downloads e entra no índice da galeria; com c
   assert.deepEqual(await field.ops['system.add_file'].run({ path: file }), { place: 'campo' });
   assert.deepEqual(field.calls, []);
   await assert.rejects(ops['system.add_file'].run({ path: path.join(place, 'nada.pdf') }), { code: 'ARGUMENT_INVALID' });
+});
+
+test('Android: limpar os dados só termina depois que o sistema encerrou o app antigo, para o reaberto não ser fechado junto', async () => {
+  const told = [], { ops } = android({ wait: async ms => { told.push(ms); } }, args => { told.push(args[1]); return 'Success'; });
+  await ops['app.clear_data'].run({ app: APP });
+  assert.equal(told[0], 'pm');
+  assert.ok(told[1] > 1000, 'o Android encerra a tarefa antiga 1 s depois da limpeza');
 });
 
 test('Android: argv exato de cada comando, sem shell do computador e com o texto do agente entre aspas para o shell do aparelho', async () => {
