@@ -7,6 +7,7 @@ import { CLI_HELP } from '../../../src/entrypoints/cli/arguments/help.constants.
 import { channels } from '../../../electron/ipc/channels/ipc-channels.mjs';
 import { parseProjectContract } from '../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
 
+import { tools } from '../../../src/mcp.mjs';
 import { headingSlug } from '../../../ui/src/features/help/content/model/heading-slug.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -143,6 +144,12 @@ test('toda mensagem entre aspas nos guias existe no produto', async () => {
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test('a referência do MCP e o guia do Claude citam todas as ferramentas', async () => {
+  const reference = await read(path.join(docs, 'referencia/mcp.md')), guide = await read(guidePaths.get('claude-ferramentas.md'));
+  assert.ok(reference.includes(`Lista das ${tools.length} ferramentas`));
+  for (const { name } of tools) for (const text of [reference, guide]) assert.ok(text.includes(`\`${name}\``), name);
 });
 
 const contractDocs = [guidePaths.get('arquivo-do-projeto.md'), guidePaths.get('propriedades-do-arquivo.md'), guidePaths.get('exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];

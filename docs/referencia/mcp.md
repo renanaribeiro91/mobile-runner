@@ -74,7 +74,7 @@ Canais da janela que o agente não alcança, e por quê:
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
 | `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
 
-## Lista das 59 ferramentas
+## Lista das 60 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude/claude.md).
 
