@@ -11,7 +11,7 @@ import { retryWhileLocked, waitWhileLocked } from '../connection/lock/device-loc
 import { coreDeviceId, isPhysicalIos, physicalAppProcess } from '../ios/device/devicectl/physical-iphone.mjs';
 import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
-import { SETTLE_MS, ANDROID_START_TRIES } from './app-launch.constants.mjs';
+import { SETTLE_MS, ANDROID_START_TRIES, FROM_ICON } from './app-launch.constants.mjs';
 import { crashed } from './crash-cause.mjs';
 import { stillRunning } from './app-status.mjs';
 
@@ -22,7 +22,7 @@ async function startAndroid(adb, device, appId, profile) {
   if (!profile) return run(adb, [...onDevice(device), 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(openFailure);
   const component = await androidLauncher(adb, device, profile.id, appId);
   requireCondition(component, 'APP_LAUNCH_FAILED', { cause: `${appId} não tem tela inicial no perfil ${profile.label ?? profile.id} do aparelho` });
-  const started = await run(adb, [...onDevice(device), 'shell', 'am', 'start', '--user', String(profile.id), '-n', component]).catch(openFailure);
+  const started = await run(adb, [...onDevice(device), 'shell', 'am', 'start', '--user', String(profile.id), ...FROM_ICON, '-n', component]).catch(openFailure);
   if (/Error/.test(started)) openFailure({ stdout: started });
 }
 

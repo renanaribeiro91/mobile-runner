@@ -73,3 +73,29 @@ test('Android 15: clone e espaço privado não são o perfil de trabalho nem o p
   assert.throws(() => chooseAndroidUser(noWork, 'work'), { code: 'ANDROID_PROFILE_NOT_FOUND' });
   assert.deepEqual(androidProfiles(users).map(profile => profile.id), [0, 10]);
 });
+
+test('o app abre como pelo ícone do aparelho, para o Android não criar outra tela por cima quando a pessoa volta por ele', { skip: process.platform === 'win32' }, async t => {
+  const { mkdir, readFile, writeFile } = await import('node:fs/promises');
+  const { default: path } = await import('node:path');
+  const { fixture } = await import('../../../../../support/core/helpers.mjs');
+  const root = await fixture(t), calls = path.join(root, 'calls');
+  await mkdir(path.join(root, 'platform-tools'));
+  await writeFile(path.join(root, 'platform-tools/adb'), `#!/bin/sh
+echo "$*" >> '${calls}'
+case "$*" in
+  *'pm list users'*) echo 'UserInfo{0:Pessoal:c13} running'; echo 'UserInfo{10:Trabalho:1030} running';;
+  *resolve-activity*) echo 'br.com.exemplo.app/.Principal';;
+  *pidof*) echo 4321;;
+esac
+`, { mode: 0o755 });
+  const saved = process.env.ANDROID_HOME;
+  process.env.ANDROID_HOME = root;
+  t.after(() => { saved === undefined ? delete process.env.ANDROID_HOME : process.env.ANDROID_HOME = saved; });
+  const { launchApp } = await import('../../../../../../src/contexts/devices/infrastructure/app/app-launch.mjs');
+  for (const [androidUser, id] of [['personal', 0], ['work', 10]]) {
+    await writeFile(calls, '');
+    await launchApp('android', 'R58M123', 'br.com.exemplo.app', { androidUser });
+    const start = (await readFile(calls, 'utf8')).split('\n').find(line => line.includes('am start'));
+    assert.equal(start, `-s R58M123 shell am start --user ${id} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n br.com.exemplo.app/.Principal`);
+  }
+});
