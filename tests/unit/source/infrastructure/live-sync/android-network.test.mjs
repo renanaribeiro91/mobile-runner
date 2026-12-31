@@ -15,12 +15,12 @@ async function project(t, files) {
   return { work, text: name => readFile(path.join(work, name), 'utf8') };
 }
 
-test('projeto sem configuração de rede: a cópia ganha uma, só para o app de teste, e o http que o manifesto permitia continua', async t => {
+test('projeto sem configuração de rede: a cópia ganha uma, que vale também no app não depurável, e o http que o manifesto permitia continua', async t => {
   const { work, text } = await project(t, { [MANIFEST]: '<manifest xmlns:android="a"><application android:usesCleartextTraffic="true" android:label="x"/></manifest>' });
   assert.equal(await trustRoots(work, 'PEM\n'), true);
   await trustRoots(work, 'PEM\n');
   assert.equal(await text(`${MAIN}res/raw/mobile_runner_roots.pem`), 'PEM\n');
-  assert.match(await text(OURS), /<base-config cleartextTrafficPermitted="true" \/>\n {2}<debug-overrides><trust-anchors><certificates src="@raw\/mobile_runner_roots" \/><\/trust-anchors><\/debug-overrides>\n<\/network-security-config>/);
+  assert.match(await text(OURS), /<base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system" \/><certificates src="@raw\/mobile_runner_roots" overridePins="true" \/><\/trust-anchors><\/base-config>\n<\/network-security-config>/);
   const manifest = await text(MANIFEST);
   assert.equal(manifest.match(/android:networkSecurityConfig="/g).length, 1);
   assert.match(manifest, /xmlns:tools=.*tools:replace="android:networkSecurityConfig"/);
@@ -32,20 +32,21 @@ test('sem http permitido no manifesto, a cópia não passa a permitir; e o repla
   assert.doesNotMatch(await text(OURS), /cleartext/);
   assert.match(await text(MANIFEST), /tools:replace="android:label,android:networkSecurityConfig"/);
   await allowHttp(work);
-  assert.match(await text(OURS), /<base-config cleartextTrafficPermitted="true" \/>/);
+  assert.match(await text(OURS), /<base-config cleartextTrafficPermitted="true"><trust-anchors>/);
 });
 
 test('configuração de rede do projeto, de cada marca: ganha a confiança e o http sem perder nada do que tinha', async t => {
   const { work, text } = await project(t, { [MANIFEST]: named,
-    [`${MAIN}res/xml/rede.xml`]: '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>',
+    [`${MAIN}res/xml/rede.xml`]: '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/></trust-anchors></base-config><domain-config><domain>a.test</domain><trust-anchors><certificates src="@raw/minha"/></trust-anchors></domain-config></network-security-config>',
     'android/app/src/marca/res/xml/rede.xml': '<network-security-config><debug-overrides><trust-anchors><certificates src="user"/></trust-anchors></debug-overrides></network-security-config>',
     'android/app/src/outra/res/xml-v28/rede.xml': '<network-security-config />' });
   await trustRoots(work, 'PEM\n');
   await allowHttp(work);
   const [main, brand, other] = await Promise.all([text(`${MAIN}res/xml/rede.xml`), text('android/app/src/marca/res/xml/rede.xml'), text('android/app/src/outra/res/xml-v28/rede.xml')]);
-  assert.match(main, /<base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"\/>/);
-  assert.match(brand, /<debug-overrides><trust-anchors><certificates src="@raw\/mobile_runner_roots" \/><certificates src="user"\/>/);
-  for (const each of [main, brand, other]) { assert.equal(each.match(/@raw\/mobile_runner_roots/g).length, 1); assert.match(each, /cleartextTrafficPermitted="true"/); assert.match(each, /<\/network-security-config>\s*$/); }
+  assert.match(main, /<base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="@raw\/mobile_runner_roots" overridePins="true" \/><certificates src="system"\/>/);
+  assert.match(main, /<\/domain><trust-anchors><certificates src="@raw\/mobile_runner_roots" overridePins="true" \/><certificates src="@raw\/minha"\/>/);
+  assert.match(brand, /<debug-overrides><trust-anchors><certificates src="@raw\/mobile_runner_roots" overridePins="true" \/><certificates src="user"\/>/);
+  for (const each of [main, brand, other]) { assert.match(each, /<base-config [^>]*><trust-anchors>.*@raw\/mobile_runner_roots.*<\/base-config>/); assert.equal(each.match(/<base-config/g).length, 1); assert.match(each, /cleartextTrafficPermitted="true"/); assert.match(each, /<\/network-security-config>\s*$/); }
   assert.equal(await text(MANIFEST), named.replace('<application', '<application android:usesCleartextTraffic="true"'));
 });
 

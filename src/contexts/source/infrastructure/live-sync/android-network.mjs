@@ -12,15 +12,18 @@ const within = (/** @type {string} */ text, /** @type {string} */ added) => /<\/
   ? text.replace(/<\/network-security-config>/, () => `  ${added}\n</network-security-config>`)
   : text.replace(/<network-security-config([^>]*?)\/>/, (_, attributes) => `<network-security-config${attributes}>\n  ${added}\n</network-security-config>`);
 
-/** A debug app also accepts these authorities; what it accepts already stays, and a release app never reads this part. */
+/**
+ * The app also accepts these authorities, wherever the configuration says which ones it accepts; what it accepts already stays, and the certificate is still checked.
+ * In the main part, not in the one for debug: a project may compile even its debug app as not debuggable, and Android would skip that part.
+ */
 function trusting(/** @type {string} */ text) {
   if (text.includes(`@raw/${RUNNER_ROOTS}`)) return text;
-  const certificates = `<certificates src="@raw/${RUNNER_ROOTS}" />`, anchors = `<trust-anchors>${certificates}</trust-anchors>`;
-  const own = /<debug-overrides\b[^>]*?(?:\/>|>[\s\S]*?<\/debug-overrides>)/.exec(text)?.[0];
-  if (!own) return within(text, `<debug-overrides>${anchors}</debug-overrides>`);
-  const next = /<trust-anchors\s*>/.test(own) ? own.replace(/<trust-anchors\s*>/, open => open + certificates)
-    : own.endsWith('/>') ? own.replace(/\s*\/>$/, `>${anchors}</debug-overrides>`) : own.replace('</debug-overrides>', () => `${anchors}</debug-overrides>`);
-  return text.replace(own, () => next);
+  const ours = `<certificates src="@raw/${RUNNER_ROOTS}" overridePins="true" />`, anchors = `<trust-anchors><certificates src="system" />${ours}</trust-anchors>`;
+  const told = text.replace(/<trust-anchors\s*(\/?)>/g, (_, empty) => `<trust-anchors>${ours}${empty && '</trust-anchors>'}`);
+  const base = /<base-config\b[^>]*?(?:\/>|>[\s\S]*?<\/base-config>)/.exec(told)?.[0];
+  if (!base) return within(told, `<base-config>${anchors}</base-config>`);
+  if (base.includes('<trust-anchors>')) return told;
+  return told.replace(base, () => base.endsWith('/>') ? base.replace(/\s*\/>$/, `>${anchors}</base-config>`) : base.replace('</base-config>', () => `${anchors}</base-config>`));
 }
 
 function allowingHttp(/** @type {string} */ text) {
@@ -66,7 +69,7 @@ export async function allowHttp(work) {
 }
 
 /**
- * The debug app of the copy accepts the authorities in `pem` besides the ones of Android, in the page and in the native code alike. The check of the certificate stays on.
+ * The app of the copy accepts the authorities in `pem` besides the ones of Android, in the page and in the native code alike. The check of the certificate stays on.
  * @param {string} work @param {string} pem @returns {Promise<boolean>} whether the app has it now
  */
 export async function trustRoots(work, pem) {
