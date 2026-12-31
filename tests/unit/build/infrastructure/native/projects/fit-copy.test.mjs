@@ -14,26 +14,29 @@ async function copy(t) {
   await mkdir(path.join(work, MAIN), { recursive: true });
   await writeFile(path.join(work, `${MAIN}AndroidManifest.xml`), '<manifest><application /></manifest>');
   await writeFile(path.join(work, 'package.json'), '{}');
-  return { work, notes, fit: roots => createCopyFit({ work, platform: 'android', roots: () => roots, tell: (...note) => notes.push(note) }),
+  return { work, notes, fit: (...pems) => createCopyFit({ work, platform: 'android', authorities: async () => pems, tell: (...note) => notes.push(note) }),
     digest: async () => (await nativeInputsDigest({ work, platform: 'android', live: true, version: '1', steps: null, env: {}, toolchain: async () => 'x' })).digest };
 }
 
 test('o app guardado sem a confiança do computador não é reaproveitado, e o mesmo certificado reaproveita', async t => {
   const { notes, fit, digest } = await copy(t), before = await digest();
-  const run = fit('EMPRESA\n');
+  const run = fit('VPN', 'EMPRESA');
   await run();
   const after = await digest();
-  await run();
+  await fit('EMPRESA', 'VPN')();
   assert.notEqual(after, before);
   assert.equal(await digest(), after);
-  assert.deepEqual(notes.map(([severity, code]) => [severity, code]), [['info', 'ANDROID_TRUST_SHARED']]);
-  await fit('OUTRA EMPRESA\n')();
+  assert.equal(notes.length, 2, 'uma vez por sessão');
+  await run();
+  assert.equal(notes.length, 2);
+  assert.deepEqual(notes[0].slice(0, 2), ['info', 'ANDROID_TRUST_SHARED']);
+  await fit('OUTRA EMPRESA')();
   assert.notEqual(await digest(), after);
 });
 
 test('computador que não confia em nada além das autoridades públicas deixa a cópia como está', async t => {
   const { work, notes, fit } = await copy(t);
-  await fit('')();
+  await fit()();
   assert.equal(await readFile(path.join(work, `${MAIN}AndroidManifest.xml`), 'utf8'), '<manifest><application /></manifest>');
   assert.deepEqual(notes, []);
 });

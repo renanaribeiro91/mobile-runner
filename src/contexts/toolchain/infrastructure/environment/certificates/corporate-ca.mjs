@@ -76,6 +76,14 @@ export async function caFile(root = dataDir) {
   return await trustBundle({ root }) ?? undefined;
 }
 
+const publicFingerprints = new Set(rootCertificates.map(pem => new X509Certificate(pem).fingerprint256));
+
+/** The authorities this computer trusts that are not public, such as the one of a company's VPN; none when there is no bundle. @param {string | null} [bundle] @returns {Promise<string[]>} */
+export async function companyAuthorities(bundle) {
+  const file = bundle === undefined ? await caFile() : bundle, pem = file ? await readFile(file, 'utf8') : '';
+  return (pem.match(BLOCK) ?? []).filter(block => { try { return !publicFingerprints.has(new X509Certificate(block).fingerprint256); } catch { return false; } });
+}
+
 /** The chain a server presents, read without trusting it; empty when the server is not reachable directly (a proxy in between). */
 function presentedChain(host, timeoutMs = 4000) {
   return new Promise(resolve => {
