@@ -48,7 +48,8 @@ export function createSessionFailure({ closeRoutes, finalizeStop, phase, release
     await stopServer(entry);
     await removeInstalledApp(entry).catch(() => {});
     await release(entry).catch(() => { entry.cleanupUncertain = true; });
-    const cause = typeof error?.details?.cause === 'string' ? error.details.cause : await stepToolCause(entry);
+    const known = error?.details?.cause ?? error?.details?.conflict;
+    const cause = typeof known === 'string' ? known : await stepToolCause(entry);
     await setState(entry, 'FAILED', { reason: codeOf(error), ...(cause ? { reasonDetail: cause } : {}) });
   };
 }

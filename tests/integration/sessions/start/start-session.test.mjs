@@ -587,6 +587,7 @@ test('porta fixa que ficou ocupada entre o plano e o Start falha com quem a usa,
   await assert.rejects(coordinator.start(intent, { planDigest, id: 'fixed-port-busy' }),
     error => error.code === 'PORT_IN_USE' && /A porta \d+ está em uso por python3 \(pid 812\)\./.test(failureMessage(error)));
   assert.deepEqual(asked, [{ fixed: true }]);
+  assert.match(coordinator.get('fixed-port-busy').reasonDetail, /em uso por python3 \(pid 812\)/, 'the session says who holds the port, not only its log');
 });
 
 test('HOST do projeto chega ao processo com o valor do projeto; PORT e HOST do Runner não entram', async t => {

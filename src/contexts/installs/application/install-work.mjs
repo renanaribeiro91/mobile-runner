@@ -5,7 +5,7 @@ import { openWarning } from '../domain/install-operation.mjs';
 import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';
 import { PHASE_STAGES } from './install-work.constants.mjs';
 import { codeOf } from './install-failure.mjs';
-import { APP_REINSTALLED, appKept } from '../domain/install-notes.constants.mjs';
+import { APP_REINSTALLED, appKept, appReplaceAsked } from '../domain/install-notes.constants.mjs';
 
 /** Carries one recorded install to the device: a file that is already built, or a Branch built by the session engine. */
 export function createInstallWork({ change, confirmReplace, coordinator, devices, note, plan, readPackage, root, stamp }) {
@@ -20,7 +20,10 @@ export function createInstallWork({ change, confirmReplace, coordinator, devices
     await change(operation.id, 'INSTALLING', { severity: 'info', message: `Instalando ${app.appId} em ${target.name}.` });
     const onLocked = once(() => note(operation.id, `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn', 'DEVICE_LOCKED'));
     const put = await devices.installApp(platform, target.id, file, app.appId, { signal, androidUser, onLocked,
-      onProgress: message => note(operation.id, message), confirm: request => confirmReplace({ ...request, deviceName: target.name }, signal) });
+      onProgress: message => note(operation.id, message), confirm: async request => {
+        await note(operation.id, appReplaceAsked(target.name, request.source), 'warn', 'APP_REPLACE_ASKED');
+        return confirmReplace({ ...request, deviceName: target.name }, signal);
+      } });
     await forgetInstalledBuild(root, target.id, app.appId, androidUser);
     if (put?.reinstalled) await note(operation.id, APP_REINSTALLED);
     if (put?.kept) await note(operation.id, appKept(target.name, put.kept), 'warn', 'APP_KEPT');
