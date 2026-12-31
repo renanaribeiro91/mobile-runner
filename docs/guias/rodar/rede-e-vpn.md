@@ -120,6 +120,7 @@ Estas situações aparecem com a VPN ligada. O Runner trata cada uma, e você n�
 - No Simulador do iPhone vale o mesmo: só as requisições daquele nome passam por uma rota do Runner no próprio Mac, sem senha e sem mudar nada no Mac nem no app.
 <!--/mac-->
 - O Android deixa o emulador sem internet quando a VPN bloqueia o teste dele. Nos emuladores que o Runner criou, ele refaz o teste por um caminho que a VPN deixa passar.
+- A VPN troca o certificado dos servidores da internet pelo da empresa. O navegador do computador aceita, porque a TI o instalou no sistema, mas o Android recusa: a chamada falha e o app pode ficar parado na abertura. Na cópia do projeto que a sessão usa, o Runner diz ao app Android de teste para aceitar os mesmos certificados que este computador aceita. O certificado continua sendo conferido, e nada muda no seu projeto, no aparelho nem no app de produção.
 - O computador usa um proxy, um intermediário que a empresa exige para sair para a internet. O Runner lê o proxy das Configurações de Rede e o entrega ao npm e ao Gradle, as ferramentas que baixam pacotes.
 
 ### Exemplo real
@@ -139,5 +140,6 @@ Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live
 | Aparece no log “O app não chegou a este computador pela rede” | O iPhone está em outra rede, ou o Wi-Fi não deixa os aparelhos conversarem. Não precisa fazer nada: o Runner muda para o túnel e abre o app de novo. |
 | O app no aparelho abre em branco, e o caminho do aparelho até este computador é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O Runner muda o iPhone para o túnel sozinho. Se o túnel não abrir, use outra rede. |
 <!--/mac-->
+| O app Android para na tela de abertura só com a VPN ligada | O Runner já faz o app de teste aceitar o certificado da VPN. Se continuar, a TI ainda não instalou esse certificado neste computador: peça a instalação e inicie a sessão de novo. |
 | O app no aparelho não consegue chamar as APIs internas | O aparelho usa a rede dele, não a do computador. Ligue-o a uma rede que alcance o ambiente. |
 | O item **Download das dependências (npm)** diz que o registro não está acessível e que as dependências deste commit ainda não foram baixadas | Confira a internet (e o proxy, se houver) e, se o registro fica numa rede privada, conecte-se a ela (VPN); depois verifique de novo. Se o registro recusar o acesso, informe o token em **Ajustes**, em **Download das dependências (npm)**. |
