@@ -24,7 +24,7 @@ export function startIosObserver({ openSocket, bundleId, appPid = async () => un
   /** @type {string | undefined} How the last page ended: the app `closed` or the connection `dropped`. */
   let left;
   let reported = false, told, current;
-  /** The app's id in the inspector, looked for until it shows up. The Simulator names apps `process-<name>` instead of their bundle id, and some of Apple's own services come that way too: then the process says which is ours. Without it, the app that is not Apple's is, but only when it is the only one. */
+  /** The app's id in the inspector, looked for until it shows up. The Simulator names apps `process-<name>` instead of their bundle id, and some of Apple's own services come that way too: then the process says which is ours. Without it, the app that is not Apple's is, but only when it is the only one and came without its own id: one that says another id is another app. */
   async function findApp(apps) {
     let asked, pid;
     for (let tries = 0; tries < findTries && !stopped.signal.aborted; tries++) {
@@ -34,7 +34,7 @@ export function startIosObserver({ openSocket, bundleId, appPid = async () => un
       const others = [...apps.keys()].filter(id => !/com\.apple\./.test(apps.get(id).WIRApplicationBundleIdentifierKey ?? ''));
       // Asked again only when the listing changes: it is a new process on the Mac each time.
       if (others.length && asked !== others.join()) { asked = others.join(); pid = await appPid(); }
-      const ours = pid ? others.find(id => id === `PID:${pid}`) : others.length === 1 ? others[0] : undefined;
+      const ours = pid ? others.find(id => id === `PID:${pid}`) : others.length === 1 && apps.get(others[0]).WIRApplicationBundleIdentifierKey?.startsWith('process-') !== false ? others[0] : undefined;
       if (ours) return ours;
     }
     return undefined;

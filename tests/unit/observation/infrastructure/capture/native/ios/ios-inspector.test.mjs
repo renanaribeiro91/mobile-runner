@@ -209,6 +209,18 @@ test('no Simulator com dois apps que não são da Apple e nenhum com o bundle da
   await observer.stop();
 });
 
+test('com o app da sessão fechado, outro app aberto no Simulador nunca é gravado no lugar dele', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wir-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const inspector = await fakeInspector(dir, { bundleKey: 'com.exemplo.outro' });
+  t.after(() => inspector.close());
+  const recorded = [];
+  const observer = startIosObserver({ openSocket: async () => net.createConnection(inspector.file), bundleId: 'com.exemplo.loja', appPid: async () => undefined, record: events => recorded.push(...events), pollMs: 30, settleMs: 100 });
+  t.after(() => observer.stop());
+  await new Promise(resolve => setTimeout(resolve, 900));
+  assert.equal(recorded.length, 0);
+  assert.equal(observer.page(), undefined);
+});
+
 test('no Simulator com um serviço da Apple sem identificador ao lado, o processo diz qual é o app; o do serviço nunca é usado', async t => {
   const service = { 'PID:9': { WIRApplicationIdentifierKey: 'PID:9', WIRApplicationBundleIdentifierKey: 'process-PromotedContentJetService' } };
   for (const [pid, expected] of [['1', true], ['77', false]]) {
