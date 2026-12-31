@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture } from '../../../../../support/core/helpers.mjs';
-import { createSessionApp } from '../../../../../../src/contexts/sessions/application/run/app/session/session-app.mjs';
+import { fixture } from '../../../../../../support/core/helpers.mjs';
+import { createSessionApp } from '../../../../../../../src/contexts/sessions/application/run/app/session/session-app.mjs';
 
 const APP = 'br.com.exemplo.app', TARGET = { id: 'emulator-5554', name: 'Emulador' }, INTENT = { platform: 'android', stage: 'dsv' };
 
