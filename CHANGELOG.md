@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.126 — 2026-12-31
+
+### Correções
+- Compilar o app: quando o computador, muito ocupado, interrompe um script do projeto no meio, o Runner repete o passo sozinho em vez de parar a sessão.
+- iPhone: quando um script da compilação falha, a sessão mostra o que ele disse, e não só que a compilação falhou.
+
 ## v0.1.125 — 2026-12-31
 
 ### Correções
