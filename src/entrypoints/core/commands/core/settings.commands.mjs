@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
-import { exportEnvText, importEnvFile, resolveConfiguration } from '../../../../contexts/projects/application/configuration/document/configuration.mjs';
+import { exportEnvText, importEnvFile } from '../../../../contexts/projects/application/configuration/document/configuration.mjs';
+import { variablesStatus } from '../../../../contexts/projects/application/configuration/document/variables-status.mjs';
 import { withProjectFields } from '../../../../contexts/projects/application/contract/reading/contract-fields.mjs';
-import { loadConfigurationContract, loadRepositoryManifest } from '../../../../contexts/projects/infrastructure/contracts/config-contracts.mjs';
+import { loadConfigurationContract } from '../../../../contexts/projects/infrastructure/contracts/config-contracts.mjs';
 import { getSettings, setSettings } from '../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
@@ -33,9 +34,6 @@ export const settingsCommands = core => ({
   'secrets.reveal': async payload => ({ value: await core.window.secretBridge.get(payload.scope, payload.key) ?? '' }),
   'secrets.status': async payload => {
     requireCondition(payload?.repositoryId, 'COMMAND_INVALID');
-    const manifest = await loadRepositoryManifest(payload.repositoryId);
-    const contract = await loadConfigurationContract(payload.repositoryId);
-    const { status } = await resolveConfiguration({ manifest, contract, selection: payload, secretBridge: core.window.secretBridge, env: {} });
-    return { fields: status };
+    return { fields: await variablesStatus(payload, { secretBridge: core.window.secretBridge, root: dataDir }) };
   },
 });
