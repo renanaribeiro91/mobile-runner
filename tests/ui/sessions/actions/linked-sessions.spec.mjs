@@ -43,7 +43,7 @@ async function start(data) {
   const page = await app.firstWindow();
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
   await page.getByLabel('Sessão', { exact: true }).selectOption({ label: 'Todas as sessões' });
-  return { page, stopCall: async () => JSON.parse(await readFile(`${fixturePath}.stop`, 'utf8')),
+  return { page, stopCall: async () => { await expect.poll(() => readFile(`${fixturePath}.stop`, 'utf8').then(Boolean, () => false)).toBe(true); return JSON.parse(await readFile(`${fixturePath}.stop`, 'utf8')); },
     relinkCalls: async () => (await readFile(`${fixturePath}.relink`, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line)),
     close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
 }
