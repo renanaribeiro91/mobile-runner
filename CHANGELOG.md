@@ -1,5 +1,12 @@
 # Novidades do Mobile Runner
 
+## v0.1.123 — 2026-12-31
+
+### Correções
+- iPhone e Simulador com iOS novo: as requisições do app voltam a aparecer nos Logs.
+- iPhone e Simulador com iOS novo: o endereço que a VPN bloqueia volta a abrir pelo Runner.
+- Projetos: as variáveis que aparecem são as da versão do projeto, não as de um cadastro antigo.
+
 ## v0.1.122 — 2026-12-31
 
 ### Correções
