@@ -41,6 +41,13 @@ test('cada projeto tem a sua página; o ambiente se escolhe dentro das seções;
     expect((await new AxeBuilder({ page }).setLegacyMode().analyze()).violations.filter(item => ['serious', 'critical'].includes(item.impact))).toEqual([]);
 
     await page.getByRole('tab', { name: 'Visão geral' }).click();
+    const chosen = page.getByRole('tab', { name: 'Visão geral' }), line = () => chosen.evaluate(tab => getComputedStyle(tab).borderBottomColor);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    const marked = await line();
+    await chosen.hover();
+    await page.waitForTimeout(400);
+    expect(await line(), 'a aba aberta continua marcada com o mouse em cima').toBe(marked);
     await page.locator('#main-content').getByRole('button', { name: 'Nova sessão', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Nova sessão', level: 1 })).toBeVisible();
     await expect(page.locator('#new-session-repository')).toHaveValue(ids['beta-app']);
