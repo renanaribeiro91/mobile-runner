@@ -4,7 +4,7 @@ import { LONG_OPERATION_CEILING_MS } from '../../../../../shared/process/executi
 import { artifactResponds, assertPortFree, assertPortOwner, httpResponds } from '../readiness/probes.mjs';
 import { createServerProcess } from './server-process.mjs';
 import { checkServerRequest, serverCommand, serverEnvironment, serverFolders } from './server-request.mjs';
-import { PORT_OWNER_GRACE_MS, PORT_OWNER_PAUSE_MS, OWNER_ERRORS, READY_POLL_MIN_MS, READY_POLL_MAX_MS } from './start-web-server.constants.mjs';
+import { PORT_OWNER_GRACE_MS, PORT_OWNER_MIN_CHECKS, PORT_OWNER_PAUSE_MS, OWNER_ERRORS, READY_POLL_MIN_MS, READY_POLL_MAX_MS } from './start-web-server.constants.mjs';
 
 async function releaseReservation(reservation, port) {
   if (!reservation) return;
@@ -18,7 +18,7 @@ async function releaseReservation(reservation, port) {
  */
 async function untilReady(server, { port, responds, checkPortOwner, idleMs, ceilingMs, signal }) {
   const begun = Date.now();
-  let foreignSince, ownerError, pause = READY_POLL_MIN_MS;
+  let foreignSince, ownerError, checks = 0, pause = READY_POLL_MIN_MS;
   while (Date.now() - server.lastActivity() < idleMs && Date.now() - begun < ceilingMs) {
     signal?.throwIfAborted();
     if (!await Promise.race([responds(), server.failed])) {
@@ -35,7 +35,9 @@ async function untilReady(server, { port, responds, checkPortOwner, idleMs, ceil
       if (server.broken()) throw new RunnerError('MFE_START_FAILED', { port });
       // The previous owner of this port may still be closing its listener while it answers: wait for it to
       // leave instead of failing on the first check, but only for a bounded grace period.
-      if (!OWNER_ERRORS.includes(error.code) || (foreignSince ??= Date.now()) + PORT_OWNER_GRACE_MS < Date.now()) throw error;
+      if (!OWNER_ERRORS.includes(error.code)) throw error;
+      foreignSince ??= Date.now();
+      if (++checks >= PORT_OWNER_MIN_CHECKS && foreignSince + PORT_OWNER_GRACE_MS < Date.now()) throw error;
       ownerError = error.code;
       await Promise.race([delay(PORT_OWNER_PAUSE_MS), server.failed]);
     }

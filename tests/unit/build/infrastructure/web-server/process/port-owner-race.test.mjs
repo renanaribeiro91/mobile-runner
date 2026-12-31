@@ -49,7 +49,7 @@ test('espera a liberação efetiva da porta antes de declarar PORT_OWNER_MISMATC
 });
 
 // The tool that lists listeners (lsof, netstat) can fail or answer late while the server is already up: only a failure that persists ends the session.
-for (const [name, failures] of [['uma verificação que falha e volta ao normal não derruba a sessão', 2], ['verificação que não fecha dentro da tolerância falha como PORT_OWNER_UNVERIFIED', Infinity]]) {
+for (const [name, failures, takes = 0] of [['uma verificação que falha e volta ao normal não derruba a sessão', 2], ['com o computador carregado, verificações lentas que falham ainda têm novas tentativas', 3, 1700], ['verificação que não fecha dentro da tolerância falha como PORT_OWNER_UNVERIFIED', Infinity]]) {
   test(name, { skip: process.platform === 'win32' }, async t => {
     const sessionRoot = await fixture(t);
     const workspace = path.join(sessionRoot, 'workspaces', 'app');
@@ -62,7 +62,7 @@ for (const [name, failures] of [['uma verificação que falha e volta ao normal 
     const manifest = { id: 'example.app', kind: 'mfe', adapterId: 'angular-mfe-web', angularProject: 'app', serveTarget: 'serve',
       stages: { dsv: { angularConfiguration: 'development' } }, devServer: { port: 4202, servePath: '/' }, provides: { remoteName: 'example', entryArtifact: 'remoteEntry.js' } };
     let calls = 0;
-    const checkPortOwner = async () => { if (++calls <= failures) throw new RunnerError('PORT_OWNER_UNVERIFIED'); };
+    const checkPortOwner = async () => { await delay(takes); if (++calls <= failures) throw new RunnerError('PORT_OWNER_UNVERIFIED'); };
     const starting = startWebServer({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
       command: ['node', 'server.js'], readyPath: '/health', env: {}, timeoutMs: 6000, checkPortOwner });
     if (failures === Infinity) {
