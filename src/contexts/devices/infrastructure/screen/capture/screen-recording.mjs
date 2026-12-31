@@ -9,22 +9,43 @@ import { deviceId } from '../../connection/command/device-command.constants.mjs'
 import { isPhysicalIos } from '../../ios/device/devicectl/physical-iphone.mjs';
 import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../../android/adb/adb-address.mjs';
-import { RECORD_PART_SECONDS, PULL_MS, PULL_TRIES } from './screen-recording.constants.mjs';
+import { BEGIN_MS, END_MS, LOOK_MS, RECORD_PART_SECONDS, PULL_MS, PULL_TRIES } from './screen-recording.constants.mjs';
+
+/** A Simulator records one video at a time, and a recorder whose Runner is gone would hold it forever: that one, and only that one, is ended. True when there was one. */
+async function endOrphans(device, exec, kill) {
+  const orphans = async () => String(await exec('ps', ['-axo', 'pid=,ppid=,args='], 5000).catch(() => '')).split('\n')
+    .map(line => /^\s*(\d+)\s+1\s+\S*simctl io (\S+) recordVideo /.exec(line)).filter(match => match?.[2] === device).map(match => Number(match?.[1]));
+  const found = await orphans();
+  for (const pid of found) try { kill(pid, 'SIGINT'); } catch { /* it ended by itself */ }
+  for (const end = Date.now() + END_MS; found.length && Date.now() < end && (await orphans()).length;) await delay(LOOK_MS);
+  return found.length > 0;
+}
 
 /**
  * Video of the device screen. Android's `screenrecord` stops after 3 minutes, so it records in parts and
  * stop() pulls them and joins them with ffmpeg when it exists; without ffmpeg the parts are returned as they are.
  * The Simulator records straight to `file`. stop() resolves with the files written (empty when nothing was recorded) and says where the parts it could not copy are.
  */
-export async function startRecording(platform, device, file, { exec = run, start = spawn, tool = androidTool } = {}) {
+export async function startRecording(platform, device, file, { exec = run, start = spawn, tool = androidTool, kill = process.kill } = {}) {
   requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'CAPTURE_UNSUPPORTED');
   if (platform === 'ios') {
-    const child = start(await xcrun(), ['simctl', 'io', device, 'recordVideo', '--codec=h264', '--force', file], { shell: false, stdio: 'ignore' });
-    const closed = new Promise(resolve => { child.once('close', resolve); child.once('error', resolve); });
+    const begin = async () => {
+      const child = start(await xcrun(), ['simctl', 'io', device, 'recordVideo', '--codec=h264', '--force', file], { shell: false, stdio: ['ignore', 'ignore', 'pipe'] });
+      let said = '';
+      const closed = new Promise(resolve => { child.once('close', () => resolve('closed')); child.once('error', () => resolve('closed')); });
+      // simctl takes a moment to begin: whoever measures the video by the clock counts from here.
+      const first = await Promise.race([closed, delay(BEGIN_MS, undefined, { ref: false }), new Promise(resolve => { child.stderr?.on('data', text => { said += text; if (/Recording started/.test(said)) resolve(undefined); }); })]);
+      return { child, closed, refused: first === 'closed', busy: /already in progress/.test(said) };
+    };
+    let recorder = await begin();
+    if (recorder.busy && await endOrphans(device, exec, kill)) recorder = await begin();
+    if (recorder.busy) throw new RunnerError('RECORDING_BUSY');
+    if (recorder.refused) throw new RunnerError('RECORDING_FAILED');
+    const { child, closed } = recorder;
     return { async stop() {
       // SIGINT lets simctl finish the mp4 container; a kill would leave it unreadable.
       child.kill('SIGINT');
-      await Promise.race([closed, delay(15000).then(() => child.kill())]);
+      await Promise.race([closed, delay(END_MS).then(() => child.kill())]);
       return await readFile(file).then(() => [file], () => []);
     } };
   }

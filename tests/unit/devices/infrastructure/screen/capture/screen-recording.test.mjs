@@ -39,3 +39,44 @@ test('um vídeo que não pôde ser copiado fica no celular, a pessoa sabe onde, 
   await assert.rejects(access(file));
   await assert.rejects(access(`${file}.part`));
 });
+
+test('no Simulador, a gravação só é dada como começada quando ele avisa', async t => {
+  const file = path.join(await fixture(t), 'video.mp4'), child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), kill: () => child.emit('close', 0) });
+  let began = false;
+  const starting = startRecording('ios', 'B79BD987-E729-4512-B02D-4A60C3A402B9', file, { start: () => child }).then(recording => { began = true; return recording; });
+  while (!child.stderr.listenerCount('data')) await new Promise(resolve => { setTimeout(resolve, 5); });
+  child.stderr.emit('data', 'Note: No display specified.');
+  await new Promise(resolve => { setTimeout(resolve, 20); });
+  assert.equal(began, false);
+  child.stderr.emit('data', 'Recording started');
+  await writeFile(file, 'video');
+  assert.deepEqual(await (await starting).stop(), [file]);
+});
+
+/** Um Simulador já ocupado por um gravador filho de `parent`. */
+async function recordBusy(t, parent) {
+  const file = path.join(await fixture(t), 'video.mp4'), device = 'B79BD987-E729-4512-B02D-4A60C3A402B9', ended = [];
+  let busy = true;
+  const start = () => {
+    const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), kill: () => child.emit('close', 0) });
+    setTimeout(() => { child.stderr.emit('data', busy ? 'A recording is already in progress' : 'Recording started'); if (busy) child.emit('close', 16); }, 5);
+    return child;
+  };
+  const exec = async () => busy ? `  77 ${parent} /x/simctl io ${device} recordVideo --codec=h264 /x/a.mp4\n  78 1 /x/simctl io OUTRO recordVideo --codec=h264 /x/b.mp4\n` : '';
+  const recording = startRecording('ios', device, file, { start, exec, kill: (pid, signal) => { ended.push([pid, signal]); busy = false; } });
+  return { file, ended, recording };
+}
+
+test('o gravador que um Runner fechado deixou no Simulador é encerrado, só ele, e a gravação começa', async t => {
+  const { file, ended, recording } = await recordBusy(t, 1);
+  const { stop } = await recording;
+  await writeFile(file, 'video');
+  assert.deepEqual(ended, [[77, 'SIGINT']]);
+  assert.deepEqual(await stop(), [file]);
+});
+
+test('a gravação de outro programa aberto não é tocada, e a pessoa sabe por que não gravou', async t => {
+  const { ended, recording } = await recordBusy(t, 500);
+  await assert.rejects(recording, { code: 'RECORDING_BUSY' });
+  assert.deepEqual(ended, []);
+});

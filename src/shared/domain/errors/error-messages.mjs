@@ -22,6 +22,7 @@ export const errorMessages = {
   DISK_SPACE_CRITICAL: "O espaço em disco está abaixo de 5 GB, então a gravação não começou: o vídeo ficaria incompleto se o disco enchesse. Libere espaço em Ajustes (Liberar espaço) e grave de novo.",
   DISK_FULL: "O disco está cheio e o arquivo não foi salvo. Libere espaço em Ajustes (Liberar espaço) e salve de novo.",
   RECORDING_ALREADY_RUNNING: "Já existe uma gravação em andamento nesta sessão. Pare a gravação atual antes de iniciar outra.",
+  RECORDING_BUSY: "Outro programa já está gravando a tela deste Simulador, que faz uma gravação por vez. Pare a outra gravação e tente de novo.",
   RECORDING_LEFT_ON_PHONE: "O vídeo foi gravado, mas não deu para copiar tudo do celular. O que falta continua nele, em {place}. Confira se o aparelho está conectado e copie de lá; o que já veio está na pasta de evidências da sessão.",
   RECORDING_FAILED: "A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente novamente.",
   RECORDING_NOT_RUNNING: "Não há gravação em andamento nesta sessão. Inicie uma gravação primeiro.",
