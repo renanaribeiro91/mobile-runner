@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { isRunnerEndpointUrl } from '../../../../shared/domain/network/network-endpoint.mjs';
+import { allowHttp } from './android-network.mjs';
 import { CAPACITOR_RUNTIME_CONFIG } from './live-reload.constants.mjs';
 
 /** Points the packaged app at the session's dev server. Runs after `cap copy` and only touches the session workspace. */
@@ -28,9 +29,7 @@ export async function enableWebViewDebugging(work, platform) {
 // Capacitor's `cleartext` flag is not enough: Android silently blocks HTTP unless the manifest allows it,
 // and iOS asks for local-network access only when the app explains why.
 export async function allowDevServerAccess(work, platform, reason = 'Live Reload do Mobile Runner') {
-  const [relative, patch] = platform === 'android'
-    ? ['android/app/src/main/AndroidManifest.xml', text => /android:usesCleartextTraffic\s*=/.test(text) ? text.replace(/(android:usesCleartextTraffic\s*=\s*)(["'])[^"']*\2/, '$1"true"') : text.replace('<application', '<application android:usesCleartextTraffic="true"')]
-    : ['ios/App/App/Info.plist', text => /NSLocalNetworkUsageDescription/.test(text) ? text : text.replace(/<\/dict>\s*<\/plist>\s*$/, `<key>NSLocalNetworkUsageDescription</key><string>${reason}</string></dict></plist>`)];
-  const file = path.join(work, relative);
-  await writeFile(file, patch(await readFile(file, 'utf8')));
+  if (platform === 'android') { await allowHttp(work); return; }
+  const file = path.join(work, 'ios/App/App/Info.plist'), text = await readFile(file, 'utf8');
+  if (!/NSLocalNetworkUsageDescription/.test(text)) await writeFile(file, text.replace(/<\/dict>\s*<\/plist>\s*$/, `<key>NSLocalNetworkUsageDescription</key><string>${reason}</string></dict></plist>`));
 }

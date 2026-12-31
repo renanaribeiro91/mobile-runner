@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { nativeBuildKey } from '../../../../../build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../../../../../build/infrastructure/artifacts/native-inputs.mjs';
-import { createXcodeFit } from '../../../../../build/infrastructure/native/xcode/fit-to-xcode.mjs';
+import { createCopyFit } from '../../../../../build/infrastructure/native/projects/fit-copy.mjs';
 import { androidToolchain } from '../../../../../build/infrastructure/native/projects/java-requirement.mjs';
 import { bringNativeProject } from '../../../../../build/infrastructure/native/branch/local-files.mjs';
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
@@ -18,12 +18,12 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
   function trackInputs({ entry, intent, signal, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
     const inputs = {};
     const tell = (...note) => runnerNote(entry, ...note);
-    entry.fitToXcode = intent.platform === 'ios' ? createXcodeFit({ work: workspace, tell }) : undefined;
-    // Before the first reading: the person's native folder and what the copy gets for Xcode are part of what is compiled, and an app compiled without them is not reused.
+    entry.fitCopy = createCopyFit({ work: workspace, platform: intent.platform, tell });
+    // Before the first reading: the person's native folder and what the copy gets for this computer are part of what is compiled, and an app compiled without them is not reused.
     const ready = (async () => {
       await bringNativeProject({ work: workspace, platform: intent.platform, localSource: repository?.checkoutPath, tell })
         .catch(error => tell('warn', 'NATIVE_PROJECT_PARTIAL', `Parte do projeto nativo da sua pasta não foi copiada para a sessão (${error?.code ?? 'erro de leitura'}). O build segue com o que a versão tem.`));
-      await entry.fitToXcode?.();
+      await entry.fitCopy();
     })();
     ready.catch(() => {});
     entry.nativeInputsFor = live => inputs[live] ??= ready.then(() => nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest, versioned: entry.versionedFiles,
@@ -40,7 +40,7 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
     const { entry, intent, context, context: { workspace, node, env: profileEnv }, runProfile, observed, buildSignal } = job;
     const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
       flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
-      profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal, fitToXcode: entry.fitToXcode,
+      profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal, fitCopy: entry.fitCopy,
       physicalDevice: isPhysicalIos(job.liveTarget?.id ?? intent.device), signingTeam: async () => buildSigningTeam((await getSettings(root)).iosSigningTeam ?? undefined), localSource: context.repository?.checkoutPath,
       ...(live || observed ? { beforeCompile: async () => {
         await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
