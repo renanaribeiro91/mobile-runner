@@ -2,6 +2,8 @@
 import { framesOf } from '../console/stack-frames.mjs';
 import { STREAM_TYPES } from '../collector/cdp-collector.constants.mjs';
 
+/** WebKit gives the stack as the list of frames or, on newer iOS, as the object that holds it. */
+const webkitStack = stack => Array.isArray(stack) ? { callFrames: stack } : stack;
 const noBody = status => [204, 304].includes(status) || (status >= 300 && status < 400);
 
 /**
@@ -47,7 +49,7 @@ export function createNetworkEvents({ ask, ordered, push, now }) {
       if (params.type === 'Document' && !params.redirectResponse) ordered(async () => push({ kind: 'navigation', url: params.request?.url }));
       requests.set(params.requestId, { method: params.request?.method, url: params.request?.url, started: params.timestamp, arrivedAt: now(), type: params.type,
         requestHeaders: { ...params.request?.headers }, postData: params.request?.postData, hasPostData: params.request?.hasPostData,
-        initiator: params.initiator?.stack ? framesOf(params.initiator.stack, 1) : framesOf({ callFrames: params.initiator?.stackTrace }) });
+        initiator: params.initiator?.stack ? framesOf(params.initiator.stack, 1) : framesOf(webkitStack(params.initiator?.stackTrace)) });
     } else if (method === 'Network.requestWillBeSentExtraInfo') { const request = requests.get(params.requestId); if (request) Object.assign(request.requestHeaders, params.headers); }
     else if (method === 'Network.responseReceived') {
       const request = requests.get(params.requestId);

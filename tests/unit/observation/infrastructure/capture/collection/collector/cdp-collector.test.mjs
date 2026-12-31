@@ -250,3 +250,17 @@ test('a pilha começa no código do app: o envoltório de console do Runner não
   assert.deepEqual([event.url, event.line], ['http://app/main.js', 10]);
   close();
 });
+
+test('WebKit com a pilha como lista ou como objeto: a requisição feita por código é registrada, também quando o endereço não é encontrado', async () => {
+  const frame = { functionName: 'load', url: 'http://app/main.js', lineNumber: 4, columnNumber: 2 };
+  for (const stackTrace of [[frame], { callFrames: [frame] }]) {
+    const events = [];
+    const collector = createCollector({ command: async () => ({}), emit: batch => events.push(...batch), flushMs: 1 });
+    collector.onMessage('Network.requestWillBeSent', { requestId: '1', request: { url: 'https://cdn.example.com/entry.js', method: 'GET', headers: {} }, timestamp: 0, type: 'Script', initiator: { type: 'script', stackTrace } });
+    collector.onMessage('Network.loadingFailed', { requestId: '1', timestamp: 0, errorText: 'host not found', canceled: false });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const [event] = events;
+    assert.deepEqual([event?.kind, event?.url, event?.failed, event?.errorText], ['http', 'https://cdn.example.com/entry.js', true, 'host not found']);
+    assert.deepEqual(event.initiator, [{ function: 'load', url: 'http://app/main.js', line: 4, column: 2 }]);
+  }
+});
