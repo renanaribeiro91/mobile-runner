@@ -46,7 +46,11 @@ test('instala arquivo conferido e valida o executável antes de publicar', async
   const archive = await readFile(archiveFile), filename = `${label}.${platform === 'win32' ? 'zip' : 'tar.gz'}`;
   const server = http.createServer((request, response) => response.end(request.url.endsWith('SHASUMS256.txt') ? `${createHash('sha256').update(archive).digest('hex')}  ${filename}\n` : archive));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
-  const result = await installNodeRuntime(version, { runtimeDir, env: {}, baseUrl: `http://127.0.0.1:${server.address().port}/`, allowLoopbackHttp: true });
+  // The lock of a Runner that was closed halfway does not hold this version of Node forever.
+  await mkdir(runtimeDir, { recursive: true }); await writeFile(path.join(runtimeDir, `v${version}.lock`), '999999');
+  const install = () => installNodeRuntime(version, { runtimeDir, env: {}, baseUrl: `http://127.0.0.1:${server.address().port}/`, allowLoopbackHttp: true });
+  const result = await install();
+  assert.deepEqual(await install(), result, 'a second install uses the one that got there first');
   assert.equal(result.version, version); assert.equal(path.dirname(path.dirname(result.npmCliPath)).includes(`v${version}`), true);
   assert.deepEqual(await readdir(runtimeDir), [`v${version}`]);
 });

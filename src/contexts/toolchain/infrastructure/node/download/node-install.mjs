@@ -1,7 +1,8 @@
 import { constants } from 'node:fs';
-import { access, lstat, mkdtemp, open, rm, unlink } from 'node:fs/promises';
+import { access, lstat, mkdtemp, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
+import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
+import { withFileLock } from '../../../../../shared/files/locks/toolchain-locks.mjs';
 import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
 import { rename } from '../../../../../shared/files/content/raw-fs.mjs';
@@ -22,15 +23,14 @@ async function assertRuns({ nodePath, npmCliPath }, { version, platform, signal 
   requireCondition(stdout.trim() === `v${version}`, 'TOOLCHAIN_INSTALL_FAILED');
 }
 
-/** Puts the runtime in its final folder, once: two installs of the same version never overwrite each other. */
-async function publishRuntime(runtimeDir, version, extracted) {
-  const destination = await ownedPath(runtimeDir, `v${version}`), lock = await ownedPath(runtimeDir, `v${version}.lock`);
-  const handle = await open(lock, 'wx', 0o600).catch(error => { throw error.code === 'EEXIST' ? new RunnerError('RUNNER_BUSY') : error; });
-  try {
+/** Puts the runtime in its final folder, once: when another install of the same version got there first, that one is used. */
+async function publishRuntime(runtimeDir, version, extracted, check) {
+  const destination = await ownedPath(runtimeDir, `v${version}`);
+  await withFileLock(await ownedPath(runtimeDir, `v${version}.lock`), async () => {
     const taken = await lstat(destination).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    if (taken) throw new RunnerError('RUNNER_BUSY');
-    await rename(extracted, destination);
-  } finally { await handle.close(); await unlink(lock); }
+    if (taken) await check(destination);
+    else await rename(extracted, destination);
+  });
   return destination;
 }
 
@@ -46,8 +46,9 @@ export async function installNodeRuntime(requested, options = {}) {
     temporary = await mkdtemp(path.join(runtimeDir, 'extract-'));
     await extractArchive(downloaded.archivePath, temporary, { allowedName: name => name === folder || name.startsWith(`${folder}/`), onProgress, signal });
     const extracted = path.join(temporary, folder);
-    await assertRuns(nodeFiles(extracted, platform), { version, platform, signal });
-    const destination = await publishRuntime(runtimeDir, version, extracted);
+    const check = folderOf => assertRuns(nodeFiles(folderOf, platform), { version, platform, signal });
+    await check(extracted);
+    const destination = await publishRuntime(runtimeDir, version, extracted, check);
     try { onProgress?.({ step: 'done' }); } catch { /* The runtime is already in place. */ }
     return { version, ...nodeFiles(destination, platform) };
   } catch (error) {

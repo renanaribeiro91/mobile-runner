@@ -96,3 +96,14 @@ test('trava que não pôde ser escrita não fica para trás segurando a próxima
   await assert.rejects(takeToolchainLock(file, { identity: () => { throw new Error('disco'); } }), /disco/);
   await (await takeToolchainLock(file)).close();
 });
+
+test('a trava só aparece já escrita: um Runner fechado antes de dizer quem é não deixa uma trava vazia que bloqueia os próximos', async t => {
+  const root = await fixture(t), file = path.join(root, 'deps.lock');
+  const seen = [];
+  const handle = await takeToolchainLock(file, { identity: async () => { seen.push(await readFile(file, 'utf8').catch(() => 'não existe')); return 'T1'; } });
+  assert.deepEqual(seen, ['não existe']);
+  assert.deepEqual(await readdir(root), ['deps.lock']);
+  await assert.rejects(takeToolchainLock(file, { identity: async () => 'T1' }), { code: 'RUNNER_BUSY' });
+  assert.deepEqual(await readdir(root), ['deps.lock']);
+  await handle.close();
+});

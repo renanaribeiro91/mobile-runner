@@ -1,5 +1,6 @@
 // @ts-check
-import { open, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { link, open, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../domain/errors/errors.mjs';
 import { processIdentity } from './process-identity.mjs';
@@ -33,6 +34,14 @@ async function held(file, { identity = processIdentity, now = Date.now() } = {})
 let ownStart;
 const ownIdentity = () => ownStart ??= processIdentity(process.pid).catch(() => { ownStart = undefined; return null; });
 
+/** The lock appears already with its owner in it: a Runner closed halfway never leaves an empty one, which nobody could tell is abandoned. @param {string} file @param {string} text */
+async function written(file, text) {
+  const pending = `${file}.tmp-${randomUUID()}`, handle = await open(pending, 'wx', 0o600);
+  try { await handle.writeFile(text); await link(pending, file); return handle; }
+  catch (error) { await handle.close(); throw error; }
+  finally { await rm(pending, { force: true }); }
+}
+
 /**
  * Takes the lock file with this process's pid in it. A lock left by a process that no longer runs is taken over, so a crash never blocks the next install.
  * @param {string} file @returns {Promise<import('node:fs/promises').FileHandle>}
@@ -40,10 +49,7 @@ const ownIdentity = () => ownStart ??= processIdentity(process.pid).catch(() => 
 export async function takeToolchainLock(file, deps = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const handle = await open(file, 'wx', 0o600);
-      try { await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: await (deps.identity ? deps.identity(process.pid).catch(() => null) : ownIdentity()) })); }
-      catch (error) { await releaseToolchainLock(handle, file); throw error; }
-      return handle;
+      return await written(file, JSON.stringify({ pid: process.pid, startedAt: await (deps.identity ? deps.identity(process.pid).catch(() => null) : ownIdentity()) }));
     } catch (error) {
       if (/** @type {any} */ (error).code !== 'EEXIST') throw error;
       if (attempt === 1 || await held(file, deps)) throw new RunnerError('RUNNER_BUSY');
@@ -59,7 +65,7 @@ export async function sweepToolchainLeftovers(root, { now = Date.now(), ...deps 
   for (const name of await readdir(root).catch(() => /** @type {string[]} */ ([]))) {
     const target = path.join(root, name);
     if (name.endsWith('.lock')) { if (!(await held(target, { ...deps, now }))) { await rm(target, { force: true }); removed.push(name); } continue; }
-    if (!/^(download-.*\.part|extract-.*)$/.test(name)) continue;
+    if (!/^(download-.*\.part|extract-.*|.*\.lock\.tmp-.*)$/.test(name)) continue;
     const info = await stat(target).catch(() => null);
     if (info && now - info.mtimeMs > LEFTOVER_MS) { await rm(target, { recursive: true, force: true }); removed.push(name); }
   }
