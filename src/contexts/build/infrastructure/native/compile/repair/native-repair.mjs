@@ -56,6 +56,7 @@ const REPAIRS = new Map([
   ['pods-incomplete', redoPod],
   ['pods-download', finishPodDownload],
   ['derived-data-stale', dropDerivedData],
+  ['interrupted', async () => ({ action: 'o computador, muito ocupado, interrompeu um script do projeto' })],
   ['web-assets-stale', copyWebAssets],
   ['gradle-cache-corrupt', cleanGradle],
   ['jdk-incompatible', switchJdk],

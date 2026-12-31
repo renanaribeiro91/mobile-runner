@@ -10,6 +10,8 @@ export function detectNativeCause(output, step = {}) {
   }
   // The list of pods did not come: its site stalled, and asking again is all there is to do.
   if (/CDN: trunk (?:Repo update failed|URL couldn't be downloaded)/.test(output)) return { cause: 'pods-download' };
+  // A busy computer interrupted a script while it wrote: nothing is wrong with the project, and the same step runs again.
+  if (/: Interrupted system call$/m.test(output)) return { cause: 'interrupted' };
   if (step.xcode || step.podInstall) {
     if (/xcodebuild -runFirstLaunch|Install(?:ing)? (?:the )?(?:required|additional) components|plug-?in.*failed to load/i.test(output)) return { cause: 'xcode-first-launch' };
     if (/The sandbox is not in sync with the Podfile\.lock|Pods\/Manifest\.lock: No such file|run 'pod install'/i.test(output)) return { cause: 'pods-out-of-sync' };

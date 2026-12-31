@@ -21,7 +21,7 @@ const oneLine = text => text.replace(/\s+/g, ' ').trim().slice(0, 200);
 
 /**
  * The cause a build tool itself gave for a failure it could not repair, in one short line: Gradle's own "What went wrong" (its first "> " reason, or
- * the headline when it has none), xcodebuild's first "error:" line. Undefined for any other step: the log keeps the rest.
+ * the headline when it has none), xcodebuild's first "error:" line or, without one, what the script or tool it ran said last. Undefined for any other step: the log keeps the rest.
  * @param {string} output @param {{ gradle?: boolean, xcode?: boolean }} [step]
  */
 export function buildFailureCause(output, step = {}) {
@@ -36,7 +36,9 @@ export function buildFailureCause(output, step = {}) {
   }
   if (step.xcode) {
     const found = /(?:^|: )error: (.+)$/m.exec(output);
-    return found ? oneLine(found[1]) : undefined;
+    if (found) return oneLine(found[1]);
+    const said = /^(.+)\r?\nCommand \S+ failed with a nonzero exit code$/m.exec(output)?.[1];
+    return said ? oneLine(said.replace(/^.*?: line \d+: /, '')) : undefined;
   }
   return undefined;
 }

@@ -39,6 +39,7 @@ export const errorMessages = {
   NATIVE_UNRECOVERED_PODS_DOWNLOAD: 'Uma dependência do iOS não baixou, mesmo depois de repetir; confira a conexão e os logs da sessão.',
   NATIVE_REPAIR_PODS_INCOMPLETE: 'Uma dependência do iOS estava incompleta e foi refeita automaticamente.',
   NATIVE_UNRECOVERED_PODS_INCOMPLETE: 'Uma dependência do iOS está incompleta e não pôde ser refeita; confira a conexão e os logs da sessão.',
+  NATIVE_UNRECOVERED_INTERRUPTED: 'O computador está ocupado demais e interrompeu um script do projeto duas vezes. Feche outras compilações ou programas pesados e tente de novo.',
   NATIVE_UNRECOVERED_DERIVED_DATA: 'O Xcode não conseguiu limpar e refazer os arquivos temporários do app. Libere espaço em Ajustes (Liberar espaço), confira se o Xcode não está compilando o mesmo app e tente de novo.',
   NATIVE_UNRECOVERED_SDK_LICENSES: "As licenças do Android SDK não foram aceitas. Aceite-as ao instalar o Android SDK.",
   NATIVE_SDK_MISSING: "O Android SDK não foi encontrado neste computador. Instale-o em Ajustes (Android SDK) e rode de novo.",

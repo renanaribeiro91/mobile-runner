@@ -21,5 +21,6 @@ export const NATIVE_CAUSES = freeze({
   'sdk-packages': { repairCode: 'NATIVE_REPAIR_SDK_PACKAGES', unrecoveredCode: 'NATIVE_UNRECOVERED_SDK_PACKAGES', repairable: true },
   'jdk-incompatible': { repairCode: 'NATIVE_REPAIR_JDK', unrecoveredCode: 'NATIVE_UNRECOVERED_JDK', repairable: true },
   'gradle-cache-corrupt': { repairCode: 'NATIVE_REPAIR_GRADLE', unrecoveredCode: 'NATIVE_UNRECOVERED_GRADLE', repairable: true },
+  interrupted: { repairCode: 'NATIVE_REPAIR_INTERRUPTED', unrecoveredCode: 'NATIVE_UNRECOVERED_INTERRUPTED', repairable: true },
   'web-assets-stale': { repairCode: 'NATIVE_REPAIR_CAP_COPY', unrecoveredCode: 'NATIVE_UNRECOVERED_CAP_COPY', repairable: true },
 });

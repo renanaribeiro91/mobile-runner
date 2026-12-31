@@ -113,6 +113,7 @@ test('falha que o Runner não sabe reparar traz a causa que o Gradle deu, curta,
   assert.equal(buildFailureCause(`* What went wrong:\n> ${'a'.repeat(400)}\n\n* Try:`, { gradle: true }).length, 200);
   assert.equal(buildFailureCause("/w/src/Main.kt:3:5: error: cannot find symbol\nBUILD FAILED", { gradle: true }), 'cannot find symbol');
   assert.equal(buildFailureCause("/w/ios/App/AppDelegate.swift:12:5: error: cannot find 'Foo' in scope\n** BUILD FAILED **", { xcode: true }), "cannot find 'Foo' in scope");
+  assert.equal(buildFailureCause('/w/ios/App/Pods/Target Support Files/Pods-App/Pods-App-frameworks.sh: line 173: rsync: command not found\nCommand PhaseScriptExecution failed with a nonzero exit code\n** BUILD FAILED **', { xcode: true }), 'rsync: command not found', 'um script que falhou sem "error:" também diz a causa');
   assert.equal(buildFailureCause('qualquer coisa', {}), undefined);
   if (!posix) return;
   const root = await fixture(t), work = path.join(root, 'work');
@@ -121,6 +122,18 @@ test('falha que o Runner não sabe reparar traz a causa que o Gradle deu, curta,
   await writeFile(path.join(work, 'android/gradlew'), "#!/bin/bash\nprintf \"* What went wrong:\\nExecution failed for task ':app:x'.\\n> Duplicate class com.acme.Foo found\\n\\n* Try:\\n\" >&2; exit 1\n");
   await assert.rejects(runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999992', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath }),
     error => error.code === 'NATIVE_BUILD_FAILED' && error.details.cause === 'Duplicate class com.acme.Foo found');
+});
+
+test('script interrompido pelo computador ocupado: o passo é repetido uma vez, e só na segunda interrupção a sessão falha com o que fazer', { skip: !posix }, async t => {
+  const root = await fixture(t), work = path.join(root, 'work');
+  await mkdir(path.join(work, 'android'), { recursive: true });
+  await writeFile(path.join(work, 'package.json'), '{}');
+  const build = times => writeFile(path.join(work, 'android/gradlew'), `#!/bin/bash\necho x >> tries\n[ $(wc -l < tries) -gt ${times} ] || { echo "frameworks.sh: line 173: echo: write error: Interrupted system call" >&2; exit 1; }\n`);
+  const run = () => runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999993', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath });
+  await build(1);
+  assert.deepEqual((await run()).repairs.map(repair => repair.code), ['NATIVE_REPAIR_INTERRUPTED']);
+  await build(99);
+  await assert.rejects(run(), { code: 'NATIVE_UNRECOVERED_INTERRUPTED' });
 });
 
 test('Ajustes: SDK com adb está pronto, com ou sem Command-line Tools (o Runner as busca quando o build precisa)', () => {
