@@ -9,6 +9,8 @@ import { retryWhileLocked } from '../connection/lock/device-lock.mjs';
 import { coreDeviceId, isPhysicalIos } from '../ios/device/devicectl/physical-iphone.mjs';
 import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
 import { installOnIphone, removeIphoneApp } from '../ios/device/app/iphone-app.mjs';
+import { shareTrust } from '../ios/simulator/trust/simulator-trust.mjs';
+import { SIMULATOR_TRUST_SHARED } from '../ios/simulator/trust/simulator-trust.constants.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
 
 /** Puts the app on the device, clean (see `removeDebugInstall`). The package is there when this returns; opening it is `launchApp`'s own step. `onProgress(message)` reports the transfer; `confirm({ appId, device, source })` asks the person before anything from a store is removed. */
@@ -38,6 +40,7 @@ export async function installApp(platform, device, artifact, appId, { signal, an
   // The Simulator can have shut down while the app was building (a long build outlives it): it is switched on again before installing, which costs nothing when it is up.
   await run(tool, ['simctl', 'boot', device], 60000).catch(() => {});
   await run(tool, ['simctl', 'bootstatus', device, '-b'], 240000).catch(() => {});
+  if (await shareTrust(tool, device).catch(() => 0)) onProgress?.(SIMULATOR_TRUST_SHARED);
   const present = await run(tool, ['simctl', 'get_app_container', device, appId], 15000).then(() => true, () => false);
   const reinstalled = present && await run(tool, ['simctl', 'uninstall', device, appId], 60000).then(() => true, () => false);
   await run(tool, ['simctl', 'install', device, artifact], 300000).catch(error => { throw toolFailure('APP_INSTALL_FAILED', error, 'Instalar o app'); });
