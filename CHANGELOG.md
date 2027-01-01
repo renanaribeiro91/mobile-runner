@@ -1,5 +1,12 @@
 # Novidades do Mobile Runner
 
+## v0.1.127 — 2027-01-01
+
+### Correções
+- Simulador com VPN: o app não fica mais em branco. O Runner faz o Simulador aceitar os certificados que o seu Mac já aceita; iPhone físico não muda.
+- Runner fechado no meio de uma sessão: ao reabrir, ele encerra o servidor do app que tinha ficado rodando e libera a porta.
+- Simulador: quando uma gravação interrompida fica presa, o aviso diz como resolver.
+
 ## v0.1.126 — 2026-12-31
 
 ### Correções
