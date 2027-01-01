@@ -57,7 +57,7 @@ test('v3 reconcilia uma vez, incrementa sequência e preserva PID externo e work
   assert.deepEqual(await reconcileOrphanSessions(root), []);
 });
 
-test('v3 distingue árvore ativa de árvore encerrada sem sinalizar processos na reconciliação',
+test('v3 encerra na reconciliação a árvore que o registro identifica e reconhece a que já terminou',
   { skip: process.platform === 'win32' }, async t => {
     const root = await fixture(t);
     const start = () => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
@@ -81,20 +81,33 @@ test('v3 distingue árvore ativa de árvore encerrada sem sinalizar processos na
       await writeFile(path.join(sessionRoot, 'receipts/state-00000001.json'), JSON.stringify(state));
       return id;
     };
+    const closed = Promise.all([once(child, 'close'), once(guardian, 'close')]);
     const active = await write();
     assert.deepEqual(await reconcileOrphanSessions(root),
-      [{ id: active, state: 'FAILED', reason: 'CLEANUP_UNVERIFIED' }]);
-    assert.equal(await processIdentity(child.pid), owner.startedAt);
-    assert.equal(await processIdentity(guardian.pid), owner.guardianStartedAt);
-
-    const closed = Promise.all([once(child, 'close'), once(guardian, 'close')]);
-    await Promise.all([killTree(child.pid), killTree(guardian.pid)]);
+      [{ id: active, state: 'FAILED', reason: 'PROCESS_EXITED' }]);
     await closed;
+
     const exited = await write();
     assert.deepEqual(await reconcileOrphanSessions(root),
       [{ id: exited, state: 'FAILED', reason: 'PROCESS_EXITED' }]);
-    assert.equal((await readSession(root, active)).state.reason, 'CLEANUP_UNVERIFIED');
   });
+
+test('v3 não toca em processo que reaproveitou o número do que a sessão tinha', { skip: process.platform === 'win32' }, async t => {
+  const root = await fixture(t);
+  const id = randomUUID();
+  const sessionRoot = path.join(root, 'sessions', id);
+  await mkdir(path.join(sessionRoot, 'receipts'), { recursive: true });
+  const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore', shell: false });
+  t.after(() => killTree(other.pid));
+  await once(other, 'spawn');
+  const before = '2020-01-01T00:00:00.000Z';
+  const record = { schemaVersion: 3, owner: 'mobile-runner', id, state: 'RUNNING', sequence: 1,
+    processOwner: { pid: other.pid, startedAt: before, guardianPid: process.pid, guardianStartedAt: before } };
+  await writeFile(path.join(sessionRoot, 'state.json'), JSON.stringify(record));
+  await writeFile(path.join(sessionRoot, 'receipts', 'state-00000001.json'), JSON.stringify(record));
+  assert.deepEqual(await reconcileOrphanSessions(root), [{ id, state: 'FAILED', reason: 'PROCESS_EXITED' }]);
+  assert.equal(other.exitCode ?? other.signalCode, null);
+});
 
 test('v3 recupera receipt gravado antes do state e preserva sequência na reconciliação', async t => {
   const root = await fixture(t);

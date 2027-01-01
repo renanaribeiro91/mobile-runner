@@ -6,7 +6,7 @@ import { errorMessages } from '../../../../shared/domain/errors/error-messages.m
 import { ownedPath, writePrivate } from '../../../../shared/files/paths/owned-paths.mjs';
 import { rename } from '../../../../shared/files/content/raw-fs.mjs';
 import { releaseLogStore, sessionLogStore } from '../../../observation/infrastructure/logs/storage/store/shared-log-stores.mjs';
-import { ownerIdentified, probeFolder, recordedPidAlive, probeProcesses } from '../../infrastructure/session-processes.mjs';
+import { ownerIdentified, probeFolder, recordedPidAlive, probeProcesses, stopProcesses } from '../../infrastructure/session-processes.mjs';
 import { listSessions, readSession, writeState } from './session-store.mjs';
 
 /** The reason a session left behind says about its processes, read from the real ones. */
@@ -33,7 +33,7 @@ export async function verifySession(runnerRoot, id, probes) {
   await writeState(session, next);
   return { id, state: next.state, reason: next.reason, uncertain: isUncertain(next) };
 }
-/** Called by the lock holder at startup, preserving uncertain process ownership. */
+/** Called by the lock holder at startup: ends what sessions left running, and leaves alone what their record does not identify. */
 export async function reconcileOrphanSessions(runnerRoot) {
   const recovered = [];
   for (const state of await listSessions(runnerRoot)) {
@@ -45,7 +45,8 @@ export async function reconcileOrphanSessions(runnerRoot) {
       await rename(temp, await ownedPath(session.root, 'state.json', { existing: true }));
     }
     if (!LIVE_STATES.has(state.state)) continue;
-    // shortcut: recovery never signals a PGID without a live, attested supervisor.
+    // What the record identifies (pid and start time) is this session's and nobody watches it any more: it ends here. Anything else is left alone.
+    if (state.ownsProcesses !== false) await stopProcesses(state.processOwner);
     const next = { ...state, state: 'FAILED', readiness: 'UNVERIFIED', appReady: 'UNVERIFIED',
       reason: await orphanReason(state, session.root), updatedAt: new Date().toISOString(),
       ...(state.schemaVersion === 3 ? { sequence: state.sequence + 1 } : {}) };
