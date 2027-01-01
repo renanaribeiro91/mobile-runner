@@ -1,19 +1,23 @@
+import { lanAddress } from '../../../../contexts/device-route/infrastructure/dns/endpoint-resolver.mjs';
 import { showWifiIphone } from '../../../../contexts/devices/application/connection/wifi-iphone.mjs';
 import { createExpectedIphones } from '../../../../contexts/devices/application/mirroring/expected-iphones.mjs';
 import { createPhoneMirror } from '../../../../contexts/devices/application/mirroring/phone-mirror.mjs';
 import { airplaySteps } from '../../../../contexts/devices/domain/identity/iphone/airplay-steps.mjs';
 import { iphoneView } from '../../../../contexts/devices/domain/identity/iphone/iphone-view.mjs';
-import { mirroredPhones } from '../../../../contexts/devices/domain/mirroring/mirrored-phones.mjs';
+import { computerProblem, mirroredPhones } from '../../../../contexts/devices/domain/mirroring/mirrored-phones.mjs';
 import { onDevice, reconnectWireless } from '../../../../contexts/devices/infrastructure/android/adb/adb-address.mjs';
+import { wirelessStep } from '../../../../contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
 import { prepareServer } from '../../../../contexts/devices/infrastructure/android/server/phone-server.mjs';
 import { run } from '../../../../contexts/devices/infrastructure/connection/command/device-command.mjs';
 import { connectedPhones } from '../../../../contexts/devices/infrastructure/inventory/list/device-targets.mjs';
+import { createSavedPhones } from '../../../../contexts/devices/infrastructure/inventory/saved/saved-phones.mjs';
 import { createAirplayReceiver } from '../../../../contexts/devices/infrastructure/ios/airplay/receiver/airplay-receiver.mjs';
 import { cableHelper, captureCable, startCableScreen } from '../../../../contexts/devices/infrastructure/ios/cable/cable-screen.mjs';
 import { captureWifi } from '../../../../contexts/devices/infrastructure/ios/wifi/wifi-screen.mjs';
 import { startScreenStream } from '../../../../contexts/devices/infrastructure/screen/stream/screen-stream.mjs';
 import { androidTool } from '../../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 
 /** Phones shown on the Mirroring tab, with no session. */
 export function createPhoneMirroring(core) {
@@ -41,6 +45,7 @@ export function createPhoneMirroring(core) {
       for (const phone of ios) if (iphoneView(phone) === 'cable') void cableHelper().catch(() => {});
       return mirroredPhones({ android, ios });
     },
+    saved: createSavedPhones(dataDir),
     reach: async id => reconnectWireless(await androidTool('adb'), id),
     androidStream: (id, emit) => startScreenStream('android', id, emit),
     directStream: (id, emit) => core.iphones.show(id, emit),
@@ -54,7 +59,9 @@ export function createPhoneMirroring(core) {
   async function phones(how) {
     const found = await phoneMirror.phones(how);
     expected.see(found.phones);
-    return { ...found, guide: airplaySteps(receiver.name) };
+    const step = await androidTool('adb').then(adb => wirelessStep(adb), () => 'none');
+    const computer = computerProblem(found, { network: Boolean(lanAddress()), blocked: step === 'blocked' });
+    return { ...found, ...(computer ? { computer } : {}), guide: airplaySteps(receiver.name) };
   }
 
   return { phoneMirror, phones, expect: expected.expect, receiver, iphoneNow, iphonePicture };

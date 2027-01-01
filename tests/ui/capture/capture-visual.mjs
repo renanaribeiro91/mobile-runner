@@ -128,7 +128,7 @@ function stubInit(initial) {
         case 'agents.activity': return { active: false, sessions: [] };
         case 'agents.access': return { groups: s.access };
         case 'copiloto.status': return s.copiloto;
-        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, guide: s.guide };
+        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, saved: s.saved ?? [], computer: s.computer, guide: s.guide };
         case 'secrets.status': return { keys: ['API_URL'] };
         case 'device.capabilities': return { available: true, actions: [] };
         case 'devices.watch': case 'inspector.close': return { closed: true };
@@ -214,6 +214,7 @@ const mirror = async (...names) => { await nav('Espelhamento'); for (const name 
 scene('espelhamento', () => mirror());
 scene('espelhamento-procurando', async () => { await set({ phones: 'procurando' }); await mirror(); });
 scene('espelhamento-sem-celular', async () => { await set({ phones: [] }); await mirror(); });
+scene('espelhamento-salvos', async () => { await set({ phones: [], computer: 'blocked', saved: [{ id: 'g', platform: 'android', name: 'Galaxy S23 de Maria Aparecida dos Santos' }, { id: 'i', platform: 'ios', name: 'iPhone 15 Pro' }] }); await mirror(); await page.getByText('iPhone 15 Pro').click(); });
 scene('espelhamento-um', () => mirror('Galaxy S23'));
 scene('espelhamento-dois', () => mirror('Galaxy S23', 'iPhone 15 Pro de Maria Aparecida'));
 scene('agentes-primeira-vez', async () => { await set({ agents: [{ agent: 'claude', state: 'not-connected' }], copiloto: { available: true, state: 'not-installed' }, access: [access[0]] }); await nav('Agentes'); await page.waitForTimeout(600); });

@@ -1,6 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { MAX_MIRRORED } from '../../domain/mirroring/mirrored-phones.constants.mjs';
+import { phonesInReach } from '../../domain/mirroring/mirrored-phones.mjs';
 import { followConnections, release } from './mirror-entries.mjs';
 import { keepShown, look } from './mirror-keep.mjs';
 import { mirrorRequest } from './mirror-request.mjs';
@@ -12,7 +13,7 @@ import { mirrorRequest } from './mirror-request.mjs';
  * The picture comes from the same streams a session uses, and nothing is opened on the phone.
  * How an iPhone is seen is decided here (iphone-view.mjs), never asked.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
- * @param {import('./phone-mirror.d.mts').MirrorSources & { askWindow: (request: { action: string, device?: string }) => Promise<any>, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
+ * @param {import('./phone-mirror.d.mts').MirrorSources & { askWindow: (request: { action: string, device?: string }) => Promise<any>, saved: import('./phone-mirror.d.mts').SavedPhones, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
  */
 export function createPhoneMirror({ askWindow, reach = async () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()), ...sources }) {
   /** @type {import('./phone-mirror.d.mts').Mirror} */
@@ -27,7 +28,7 @@ export function createPhoneMirror({ askWindow, reach = async () => false, wait =
       const phones = await look(mirror, how);
       // Whoever asks again was told a phone came or went: one that is waiting to come back looks now.
       followConnections(mirror);
-      return { limit: MAX_MIRRORED, phones };
+      return { limit: MAX_MIRRORED, ...phonesInReach(phones, await mirror.saved.list()) };
     },
     /** @param {string} id */
     async start(id) {
@@ -45,11 +46,15 @@ export function createPhoneMirror({ askWindow, reach = async () => false, wait =
       /** @type {Shown} */
       const entry = { phone, stopped: false };
       shown.set(id, entry);
+      // Saving it is for the next time: a full disk never stops the picture.
+      if (there?.ready) void mirror.saved.add(phone).catch(() => {});
       void keepShown(mirror, entry, !there?.ready);
     },
     /** @param {string} id */
     stop(id) { mirror.asking.delete(id); const entry = shown.get(id); if (entry) release(mirror, entry); },
     stopAll() { mirror.asking.clear(); for (const entry of [...shown.values()]) release(mirror, entry); },
+    /** Takes the phone out of the saved ones; showing it again saves it again. @param {string} id */
+    forget: id => { mirror.known.delete(id); return mirror.saved.forget(id); },
     /** @param {string} id */
     has: id => shown.has(id),
   };

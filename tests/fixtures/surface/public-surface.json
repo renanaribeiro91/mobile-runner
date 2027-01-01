@@ -63,6 +63,7 @@
   "install.run",
   "logs.query",
   "mirror.expect",
+  "mirror.forget",
   "mirror.phones",
   "prerequisites.catalog",
   "process.stopPortOwner",
@@ -2558,6 +2559,19 @@
    "properties": {
     "on": {
      "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "mirror.forget": {
+   "type": "object",
+   "required": [
+    "deviceId"
+   ],
+   "properties": {
+    "deviceId": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
     }
    },
    "additionalProperties": false
@@ -5421,6 +5435,7 @@
   "install.run": 300000,
   "logs.query": 300000,
   "mirror.expect": 300000,
+  "mirror.forget": 300000,
   "mirror.phones": 300000,
   "prerequisites.catalog": 300000,
   "process.stopPortOwner": 300000,
@@ -7957,7 +7972,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um e, sem Android, até onde ele chegou e o próximo passo da pessoa (\"meu celular não aparece\"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. iPhone com iOS 27 ou mais novo abre com show, com ou sem cabo. Mais antigo e sem cabo: a tela só chega quando a pessoa, no iPhone, abre a Central de Controle, toca em Espelhar Tela e escolhe Mobile Runner; peça isso a ela, e a tela entra sozinha. Nenhum app é instalado. Só mostra e grava: para tocar no app, use uma sessão.",
+   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz em phones os celulares que este computador vê agora e o que falta em cada um, em saved os já usados que estão fora de alcance (voltam sozinhos; peça à pessoa para ligar o cabo ou entrar no mesmo Wi-Fi) e, sem Android, até onde ele chegou e o próximo passo da pessoa (\"meu celular não aparece\"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. iPhone com iOS 27 ou mais novo abre com show, com ou sem cabo. Mais antigo e sem cabo: a tela só chega quando a pessoa, no iPhone, abre a Central de Controle, toca em Espelhar Tela e escolhe Mobile Runner; peça isso a ela, e a tela entra sozinha. Nenhum app é instalado. Só mostra e grava: para tocar no app, use uma sessão.",
    "inputSchema": {
     "type": "object",
     "properties": {

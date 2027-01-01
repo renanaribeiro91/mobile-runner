@@ -1,6 +1,6 @@
 // @ts-check
 import { FILE, KEEP } from './packaged-phones.constants.mjs';
-import { createRecentRecord } from './recent-record.mjs';
+import { createRecentRecord } from '../../../shared/files/content/recent-record.mjs';
 
 const keyOf = (/** @type {string} */ repositoryId, /** @type {string} */ device) => `${repositoryId}|${device}`;
 

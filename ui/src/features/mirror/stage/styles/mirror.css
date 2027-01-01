@@ -42,6 +42,17 @@
 .mirror-phones b { flex: none; color: var(--accent); font-weight: 600; }
 .mirror-phones [data-waiting] { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .mirror-phones .spin { color: var(--muted); }
+.mirror-add .mirror-computer { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--text); }
+.mirror-saved { display: grid; gap: var(--space-1); }
+.mirror-saved h3 { margin: 0; color: var(--muted); font-size: var(--font-sm); font-weight: 600; }
+.mirror-saved ul { margin: 0; padding: 0; list-style: none; }
+.mirror-saved li { border-bottom: 1px solid var(--line); }
+.mirror-saved summary { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; color: var(--muted); cursor: pointer; }
+.mirror-saved summary > svg { flex: none; }
+.mirror-saved strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.mirror-saved small { flex: none; font-size: var(--font-sm); font-weight: 400; }
+.mirror-saved p { margin: 0 0 var(--space-2); color: var(--muted); }
+.mirror-saved details[open] { padding-bottom: var(--space-3); }
 .mirror-setup { display: grid; gap: var(--space-2); }
 .mirror-setup .phone-setup { padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
 .mirror-setup details[open] { padding-bottom: var(--space-4); }

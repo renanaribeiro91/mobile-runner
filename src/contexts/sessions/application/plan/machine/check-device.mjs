@@ -1,8 +1,9 @@
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
+import { UNREACHABLE_STATES } from '../../../../devices/domain/identity/view/device-view.constants.mjs';
 import { androidProfile } from '../../../../devices/infrastructure/android/app/android-app.mjs';
 import { chooseTarget, findTarget } from '../../../../devices/infrastructure/inventory/list/device-targets.mjs';
 import { issue } from '../report/plan-report.mjs';
-import { UNREACHABLE_STATES, NOT_READY_ISSUES } from './check-device.constants.mjs';
+import { NOT_READY_ISSUES } from './check-device.constants.mjs';
 import { missingTool } from './check-tools.mjs';
 
 const usableTargets = targets => targets.filter(target => !['IMAGE_MISSING', ...Object.keys(NOT_READY_ISSUES), ...UNREACHABLE_STATES].includes(target.state));

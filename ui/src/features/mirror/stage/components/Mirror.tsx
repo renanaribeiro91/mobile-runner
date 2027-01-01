@@ -17,11 +17,12 @@ import '../styles/mirror.css';
 export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; active: boolean; onOpenGuide: (file: string) => void }) {
   const [notice, setNotice] = useState('');
   const stage = useStage();
-  const { found, looking, read } = usePhones(active, setNotice);
+  const { found, looking, read, forget } = usePhones(active, setNotice);
   const { recording, elapsed, toggle, capture, saved, keep } = useMirrorCapture({ stage, read, setNotice });
   const { on } = stage;
   const empty = on.length === 0, limit = found?.limit ?? 0;
   const add = (phone: Phone | undefined) => { if (phone && stage.count() < limit && !stage.has(phone.id)) stage.add(phone); };
+  const free = <T extends { id: string }>(phones: T[] = []) => phones.filter(phone => !stage.on.some(item => item.id === phone.id));
   // It started on the iPhone: its screen comes in with no click here.
   const chosen = useChosenIphones(active && on.length < limit, id => add(found?.phones.find(phone => phone.id === id)));
   const { presenting, present, leave } = usePresenting(empty);
@@ -34,8 +35,8 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
     {saved && !presenting && <SavedNotice saved={saved} />}
     <section className="mirror-stage" data-count={on.length} aria-label="Celulares espelhados">
       {on.map(phone => <PhoneTile key={phone.id} phone={phone} keep={keep} onTile={stage.onTile} onRemove={() => stage.remove(phone.id)} />)}
-      {(!found || on.length < limit) && <ChoosePhone beside={!empty} phones={(found?.phones ?? []).filter(phone => !on.some(item => item.id === phone.id))} looking={looking} known={Boolean(found) || Boolean(notice && !looking)}
-        chosen={chosen} guide={found?.guide} onChoose={add} onLook={() => { void read(true); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
+      {(!found || on.length < limit) && <ChoosePhone beside={!empty} phones={free(found?.phones)} saved={free(found?.saved)} computer={found?.computer} looking={looking} known={Boolean(found) || Boolean(notice && !looking)}
+        chosen={chosen} guide={found?.guide} onChoose={add} onLook={() => { void read(true); }} onForget={phone => { void forget(phone.id); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
       {empty && <div className="mirror-ghost" aria-hidden="true"><Smartphone size={40} /><span>A tela do celular aparece aqui</span></div>}
     </section>
     {presenting && <button type="button" className="mirror-leave" onClick={leave}>Sair (Esc)</button>}

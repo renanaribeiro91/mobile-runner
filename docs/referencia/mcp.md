@@ -71,6 +71,7 @@ Canais da janela que o agente não alcança, e por quê:
 | `agents.status`, `agents.connect`, `agents.disconnect`, `agents.access`, `agents.grant`, `agents.watch`, `agents.activity` | É a própria conexão e as permissões do agente com o Runner: o agente não se autoriza. |
 | `device.approve` | É o sim da pessoa; não existe no socket do agente. |
 | `inspector.open`, `inspector.close`, `inspector.pause`, `inspector.pick` | Estado visual do inspetor e seleção com o ponteiro na janela; o agente usa `inspector_dom`, `inspector_sources` e as outras. |
+| `mirror.expect`, `mirror.forget` | A espera do iPhone enquanto a página está aberta e a escolha da pessoa de esquecer um celular salvo. |
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
 | `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
 

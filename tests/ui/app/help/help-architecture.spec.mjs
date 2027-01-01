@@ -97,7 +97,7 @@ test('Ajuda: a busca filtra os guias, o rodapé vai ao guia seguinte e ao anteri
 const fakeCore = `
 process.parentPort.on('message', ({ data: { id, channel } }) => {
   const lists = ['catalog.list', 'session.list', 'logs.query'];
-  process.parentPort.postMessage({ id, ok: true, result: lists.includes(channel) ? [] : channel === 'mirror.phones' ? { limit: 2, phones: [] } : {} });
+  process.parentPort.postMessage({ id, ok: true, result: lists.includes(channel) ? [] : channel === 'mirror.phones' ? { limit: 2, phones: [], saved: [] } : {} });
 });`;
 
 test('Ajuda: o guia pedido por outra tela abre mesmo com uma busca escrita, e depois dele a escolha da pessoa fica quando o app se redesenha', async () => {

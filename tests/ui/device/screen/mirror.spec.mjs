@@ -34,12 +34,14 @@ setInterval(() => {
   if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'video', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
   if (order.chosen) event('mirror.chosen', order.chosen);
   if (order.nearby) nearby = order.nearby;
+  if (order.found) { Object.assign(data, order.found); event('devices.changed', {}); }
   if (order.task) event('window.task', order.task);
 }, 50);
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
-  else if (channel === 'mirror.phones') { note({ channel, ...payload }); result = { limit: 2, phones: data.phones, guide: data.guide }; }
+  else if (channel === 'mirror.phones') { note({ channel, ...payload }); result = { limit: 2, phones: data.phones, saved: data.saved ?? [], computer: data.computer, guide: data.guide }; }
+  else if (channel === 'mirror.forget') { note({ channel, ...payload }); data.saved = data.saved.filter(phone => phone.id !== payload.deviceId); }
   else if (channel === 'mirror.expect') note({ channel, ...payload });
   else if (channel === 'devices.nearby') result = { step: nearby };
   else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); if (!payload.deviceId.startsWith('espera')) setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
@@ -244,6 +246,50 @@ test('Procurar de novo pede uma procura de verdade no Wi-Fi', async () => {
     await page.getByRole('button', { name: 'Procurar de novo' }).click();
     await expect.poll(async () => (await runner.calls('mirror.phones')).some(call => call.look === true)).toBe(true);
     await expect(page.getByRole('button', { name: 'Procurar de novo' })).toBeEnabled();
+  } finally { await runner.close(); }
+});
+
+test('o celular fora de alcance fica em Salvos sem aviso, volta sozinho quando aparece, e Esquecer o tira', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  const kept = [{ id: 'galaxy', platform: 'android', name: 'Galaxy S23' }, { id: 'iphone', platform: 'ios', name: 'iPhone de Bia' }];
+  const saved = page.getByRole('region', { name: 'Salvos' }), ready = page.getByRole('button', { name: 'Espelhar Galaxy S23' });
+  try {
+    await runner.open();
+    await expect(ready).toBeVisible();
+    await expect(saved).toHaveCount(0);
+    await runner.order({ found: { phones: [], saved: kept } });
+    await expect(saved).toContainText('iPhone de Bia');
+    // Leaving for a moment does not take it out of the list: it goes to the saved ones only after it stays away.
+    await expect(ready).toBeVisible();
+    await expect(ready).toHaveCount(0, { timeout: 8000 });
+    await expect(saved.getByRole('listitem')).toHaveCount(2);
+    await expect(page.locator('.mirror-add [data-missing]')).toHaveCount(0);
+    await expect(saved.getByText('Ele volta para a lista sozinho.').first()).toBeHidden();
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-salvos.png` });
+    await saved.getByText('Galaxy S23').click();
+    await expect(saved.getByText('Ele volta para a lista sozinho.').first()).toBeVisible();
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-salvos-aberto.png` });
+    await runner.order({ found: { phones: [GALAXY], saved: kept.slice(1) } });
+    await expect(ready).toBeVisible();
+    await expect(saved.getByRole('listitem')).toHaveCount(1);
+    await saved.getByText('iPhone de Bia').click();
+    await saved.getByRole('button', { name: 'Esquecer iPhone de Bia' }).click();
+    await expect(saved).toHaveCount(0);
+    expect(await runner.calls('mirror.forget')).toEqual([{ channel: 'mirror.forget', deviceId: 'iphone' }]);
+  } finally { await runner.close(); }
+});
+
+test('problema deste computador é dito uma vez, e não em cada celular', async () => {
+  const runner = await start([]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await runner.order({ found: { computer: 'offline', saved: [{ id: 'galaxy', platform: 'android', name: 'Galaxy S23' }, { id: 'iphone', platform: 'ios', name: 'iPhone de Bia' }] } });
+    await expect(page.getByText('Este computador está sem rede local.')).toHaveCount(1);
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-sem-rede.png` });
+    await runner.order({ found: { computer: 'blocked' } });
+    await expect(page.getByText('Este computador não consegue falar com um celular que está na rede.')).toHaveCount(1);
   } finally { await runner.close(); }
 });
 

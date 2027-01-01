@@ -8,10 +8,13 @@ import type { ScreenGuide } from '../../../live-screen/stream/types/use-live-scr
 import { FROM_IPHONE } from '../constants/phone-tile.constants.ts';
 import { startedOnPhone } from '../model/started-on-phone';
 import { connectionOf } from '../model/phone-connection';
-import type { Phone } from '../types/phone.types';
+import type { Phone, SavedPhone } from '../types/phone.types';
+import type { ComputerProblem } from '../types/use-phones.types';
+import { ComputerNotice } from './ComputerNotice';
+import { SavedPhones } from './SavedPhones';
 
 /** The free place on the stage: the phones that can go there, and what to do when none shows up. */
-export function ChoosePhone({ beside, phones, chosen, guide, looking, known, onChoose, onLook, onHelp }: { beside: boolean; phones: Phone[]; chosen: string[]; guide?: ScreenGuide; looking: boolean; known: boolean; onChoose: (phone: Phone) => void; onLook: () => void; onHelp: () => void }) {
+export function ChoosePhone({ beside, phones, saved, computer, chosen, guide, looking, known, onChoose, onLook, onForget, onHelp }: { beside: boolean; phones: Phone[]; saved: SavedPhone[]; computer?: ComputerProblem; chosen: string[]; guide?: ScreenGuide; looking: boolean; known: boolean; onChoose: (phone: Phone) => void; onLook: () => void; onForget: (phone: SavedPhone) => void; onHelp: () => void }) {
   const waits = (phone: Phone) => startedOnPhone(phone) && !chosen.includes(phone.id);
   return <div className="mirror-add" data-beside={beside || undefined}>
     <h2>{beside ? 'Colocar outro ao lado' : 'Escolha um celular'}</h2>
@@ -25,7 +28,9 @@ export function ChoosePhone({ beside, phones, chosen, guide, looking, known, onC
         <span><strong>{phone.name}</strong><small data-missing={!phone.ready || undefined}>{phone.missing ?? connectionOf(phone)}</small></span>
         {phone.ready && <b>Espelhar</b>}
       </button></li>)}</ul>}
-    {known && phones.length === 0 && <p>{beside ? 'Nenhum outro celular encontrado.' : 'Nenhum celular encontrado.'} Na primeira vez, o celular precisa ser liberado. Depois, ele aparece aqui sozinho.</p>}
+    {known && phones.length === 0 && <p>{beside ? 'Nenhum outro celular encontrado.' : 'Nenhum celular encontrado.'}{!saved.length && ' Na primeira vez, o celular precisa ser liberado. Depois, ele aparece aqui sozinho.'}</p>}
+    {computer && <ComputerNotice problem={computer} />}
+    {saved.length > 0 && <SavedPhones phones={saved} onForget={onForget} />}
     {known && <div className="mirror-setup">{guide && phones.some(waits) && <div className="phone-setup"><Disclosure summary={guide.title}><GuideSteps guide={guide} /></Disclosure></div>}<PhoneSetup platform="android" title={phones.length ? 'Meu Android não aparece' : 'Preparar um Android'} /><PhoneSetup platform="ios" title={phones.length ? 'Meu iPhone não aparece' : 'Preparar um iPhone'} /></div>}
     {known && <div className="mirror-help"><button type="button" aria-busy={looking} disabled={looking} onClick={onLook}><RefreshCw size={iconSize.sm} aria-hidden="true" />{looking ? 'Procurando…' : 'Procurar de novo'}</button>
       <button type="button" className="link" onClick={onHelp}>Ver o guia</button></div>}

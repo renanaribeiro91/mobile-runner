@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPhoneMirror } from '../../../../../src/contexts/devices/application/mirroring/phone-mirror.mjs';
-import { mirroredPhones, phonesMeant } from '../../../../../src/contexts/devices/domain/mirroring/mirrored-phones.mjs';
+import { computerProblem, mirroredPhones, phonesInReach, phonesMeant } from '../../../../../src/contexts/devices/domain/mirroring/mirrored-phones.mjs';
 import { createWindowTasks } from '../../../../../src/contexts/agents/application/window-tasks.mjs';
 
 const android = (id, extra = {}) => ({ id, platform: 'android', name: `Celular ${id}`, connection: 'usb', ready: true, ...extra });
@@ -10,10 +10,12 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await turn(); } assert.fail('não aconteceu a tempo'); };
 
 /** The mirror with every stream in hand: `streams` holds what each phone opened, in order. */
-function mirror({ phones = [android('a'), android('b')], reach, windowAnswer = async () => ({}), wait = () => turn() } = {}) {
+function mirror({ phones = [android('a'), android('b')], saved = [], reach, windowAnswer = async () => ({}), wait = () => turn() } = {}) {
   const state = { phones, looks: 0 }, streams = [], posted = [], asked = [];
   const stream = (id, emit) => { const item = { id, emit, stopped: false, stop() { item.stopped = true; } }; streams.push(item); return item; };
+  const kept = new Map(saved.map(phone => [phone.id, phone]));
   const subject = createPhoneMirror({
+    saved: { list: async () => [...kept.values()], add: async ({ id, platform, name }) => { kept.set(id, { id, platform, name }); }, forget: async id => { kept.delete(id); } },
     list: async () => { state.looks++; return state.phones; },
     androidStream: async (id, emit) => stream(id, emit),
     wifiStream: ({ id }, emit) => stream(`wifi:${id}`, emit),
@@ -31,6 +33,47 @@ test('só telefones de verdade entram, os prontos primeiro, e o que não está p
   });
   assert.deepEqual(phones.map(phone => [phone.name, phone.ready]), [['Pixel 8', true], ['Galaxy S23', false]]);
   assert.match(phones[1].missing, /Permitir/);
+});
+
+test('o celular que o computador não vê sai da lista; no cabo sem responder ele continua, porque falta um passo', () => {
+  const away = [['android', 'OFFLINE', 'wifi'], ['ios', 'UNAVAILABLE', undefined], ['ios', 'DISCONNECTED', undefined]];
+  const here = [['android', 'OFFLINE', 'usb'], ['android', 'UNAUTHORIZED', 'wifi'], ['android', 'ATTACHED', 'wifi'], ['ios', 'UNAVAILABLE', 'usb'], ['ios', 'ATTACHED', 'wifi']];
+  const shownOf = ([platform, state, connection]) => phonesInReach(mirroredPhones({ [platform]: [{ id: 'x', name: 'X', state, physical: true, ...(connection ? { connection } : {}) }] }), []).phones.length;
+  for (const item of away) assert.equal(shownOf(item), 0, item.join(' '));
+  for (const item of here) assert.equal(shownOf(item), 1, item.join(' '));
+});
+
+test('só o que já foi espelhado fica salvo, volta para a lista quando aparece, e esquecer o tira', async () => {
+  const gone = iphone('b', { ready: false, missing: 'O Runner não alcança o aparelho.', away: true });
+  const { subject, state } = mirror({ phones: [android('a'), gone] });
+  assert.deepEqual(await subject.phones(), { limit: 2, phones: [android('a')], saved: [] });
+  await subject.start('a');
+  state.phones = [gone];
+  assert.deepEqual(await subject.phones(), { limit: 2, phones: [], saved: [{ id: 'a', platform: 'android', name: 'Celular a' }] });
+  state.phones = [android('a')];
+  assert.deepEqual((await subject.phones()).saved, []);
+  state.phones = [];
+  await subject.forget('a');
+  assert.deepEqual((await subject.phones()).saved, []);
+  subject.stopAll();
+});
+
+test('o agente ouve quais celulares já usados estão fora de alcance', async () => {
+  const { subject } = mirror({ phones: [], saved: [{ id: 'a', platform: 'android', name: 'Galaxy' }] });
+  await assert.rejects(subject.control({ action: 'show' }), error => error.code === 'MIRROR_PHONE_NOT_READY' && /fora de alcance agora: Galaxy/.test(error.details.reason));
+});
+
+test('o problema só é do computador quando há sinal disso e falta alguém', () => {
+  const none = { phones: [], saved: [] }, galaxy = { id: 'g', platform: 'android', name: 'Galaxy' }, ipad = { id: 'i', platform: 'ios', name: 'iPhone' };
+  const fine = { network: true, blocked: false }, offline = { network: false, blocked: false }, blocked = { network: true, blocked: true };
+  assert.equal(computerProblem({ phones: [], saved: [galaxy] }, fine), undefined);
+  assert.equal(computerProblem(none, offline), 'offline');
+  assert.equal(computerProblem({ phones: [android('a')], saved: [] }, offline), undefined);
+  assert.equal(computerProblem({ phones: [android('a')], saved: [ipad] }, offline), 'offline');
+  assert.equal(computerProblem({ phones: [iphone('b')], saved: [galaxy] }, blocked), undefined);
+  assert.equal(computerProblem({ phones: [], saved: [galaxy] }, blocked), 'blocked');
+  assert.equal(computerProblem({ phones: [], saved: [ipad] }, blocked), undefined);
+  assert.equal(computerProblem(none, blocked), undefined);
 });
 
 test('um celular é achado pelo id, pelo nome ou pelo tipo', () => {

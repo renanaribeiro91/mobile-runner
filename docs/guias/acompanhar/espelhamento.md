@@ -36,9 +36,19 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 ### Colocar um celular na tela
 
-1. Abra **Espelhamento** no menu. Resultado esperado: a lista mostra os celulares encontrados. O que ainda não está pronto diz o que falta.
+1. Abra **Espelhamento** no menu. Resultado esperado: a lista mostra os celulares que este computador vê agora, por cabo ou Wi-Fi. O que ainda precisa de um passo no próprio celular diz qual é.
 2. Clique no celular que mostra **Espelhar**. Resultado esperado: a tela dele aparece, com o nome e **Ao vivo**, seguido de **USB** ou **Wi-Fi**.
 3. Para ver outro junto, clique em **Espelhar** no espaço ao lado. Resultado esperado: os dois ficam da mesma altura, cada um na própria proporção.
+
+### Celulares salvos
+
+Um celular que você já espelhou e que não está ao alcance agora, porque está sem cabo, em outra rede, desligado ou em modo avião, fica em **Salvos**, com **Fora de alcance**. Não é um erro. Quando ele volta, sobe para a lista sozinho.
+
+- Clique nele para ver como trazê-lo de volta.
+- **Esquecer** tira o celular dos salvos. Ele continua liberado para este computador e, se você o espelhar de novo, volta a ser salvo.
+- Um celular que nunca foi espelhado aqui só aparece enquanto está ao alcance.
+
+Se o problema for deste computador, como estar sem rede local ou com o firewall bloqueando, a página diz isso uma vez, acima dos salvos.
 
 <!--mac-->
 ### Ver um iPhone sem cabo
@@ -84,7 +94,7 @@ Ana vai mostrar o novo carrinho da Loja num Galaxy e num Pixel:
 
 ### O celular não aparece na lista
 
-Se é a primeira vez dele neste computador, abra os passos que ficam abaixo da lista. Se já funcionou antes, confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procurar de novo**. Pelo Wi-Fi, confira se os dois estão na mesma rede e se ela deixa um aparelho falar com o outro; redes de visitantes costumam bloquear.
+Se é a primeira vez dele neste computador, abra os passos que ficam abaixo da lista. Se já funcionou antes, ele está em **Salvos** e volta sozinho quando fica ao alcance: confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procurar de novo**. Pelo Wi-Fi, confira se os dois estão na mesma rede e se ela deixa um aparelho falar com o outro; redes de visitantes costumam bloquear.
 
 <!--mac-->
 ### “O Runner não encontrou este iPhone”

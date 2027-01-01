@@ -1,6 +1,6 @@
 // @ts-check
 import { FILE, KEEP } from './installed-apps.constants.mjs';
-import { createRecentRecord } from './recent-record.mjs';
+import { createRecentRecord } from '../../../shared/files/content/recent-record.mjs';
 
 /** @typedef {{ environment: string, at: number, sha256?: string, stamp?: string, kept?: boolean }} Installed */
 
