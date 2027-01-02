@@ -49,7 +49,7 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
   else if (channel === 'task.done') note({ channel, ...payload });
-  setTimeout(() => process.parentPort.postMessage({ id, ok: true, result }), channel === 'mirror.phones' && payload.look ? data.searching ?? 0 : 0);
+  setTimeout(() => process.parentPort.postMessage({ id, ok: true, result }), channel !== 'mirror.phones' ? 0 : payload.look ? data.searching ?? 0 : data.reading ?? 0);
 });`;
 
 const GALAXY = { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true };
@@ -275,6 +275,23 @@ test('o celular que sai da rede sem ninguém avisar vai para Salvos sozinho, em 
     await runner.order({ found: { phones: [], saved: [{ id: 'galaxy', platform: 'android', name: 'Galaxy S23' }] }, silent: true });
     await expect(page.getByRole('button', { name: 'Espelhar Galaxy S23' })).toHaveCount(0, { timeout: 5000 });
     await expect(page.getByRole('region', { name: 'Salvos' })).toContainText('Galaxy S23');
+  } finally { await runner.close(); }
+});
+
+test('o celular que saiu muda para Salvos uma vez só, mesmo com a leitura demorada e avisos no meio', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await expect(page.getByRole('button', { name: 'Espelhar Galaxy S23' })).toBeVisible();
+    await page.evaluate(() => {
+      const place = () => document.querySelector('.mirror-phones')?.textContent.includes('Galaxy S23') ? 'lista' : document.querySelector('.mirror-saved') ? 'salvos' : 'nenhum';
+      globalThis.places = [place()];
+      new MutationObserver(() => { if (globalThis.places.at(-1) !== place()) globalThis.places.push(place()); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    const gone = { reading: 1200, phones: [], saved: [{ id: 'galaxy', platform: 'android', name: 'Galaxy S23' }] };
+    for (let i = 0; i < 12; i++) { await runner.order({ found: gone, silent: i % 3 !== 0 }); await page.waitForTimeout(900); }
+    expect(await page.evaluate(() => globalThis.places)).toEqual(['lista', 'salvos']);
   } finally { await runner.close(); }
 });
 

@@ -35,7 +35,7 @@ export function createPhoneMirroring(core) {
   /** One for the sessions and this page: an iPhone that chose this computer is shown in both. */
   const receiver = createAirplayReceiver();
   const expected = createExpectedIphones({ receiver, tell: chosen => core.window.emit('mirror.chosen', chosen) });
-  const goneFrom = createWifiPresence({ answers: place => answersAt(place, core.window.lanBridge.connect) });
+  const goneFrom = createWifiPresence({ answers: place => answersAt(place, core.window.lanBridge.connect), network: lanAddress });
   const phoneMirror = createPhoneMirror({
     list: async how => {
       // One platform whose tool fails never hides the phones of the other.
