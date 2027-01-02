@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { test, expect, _electron as electron } from '@playwright/test';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
@@ -34,7 +35,7 @@ setInterval(() => {
   if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'video', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
   if (order.chosen) event('mirror.chosen', order.chosen);
   if (order.nearby) nearby = order.nearby;
-  if (order.found) { Object.assign(data, order.found); event('devices.changed', {}); }
+  if (order.found) { Object.assign(data, order.found); if (!order.silent) event('devices.changed', {}); }
   if (order.task) event('window.task', order.task);
 }, 50);
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
@@ -48,7 +49,7 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
   else if (channel === 'task.done') note({ channel, ...payload });
-  process.parentPort.postMessage({ id, ok: true, result });
+  setTimeout(() => process.parentPort.postMessage({ id, ok: true, result }), channel === 'mirror.phones' && payload.look ? data.searching ?? 0 : 0);
 });`;
 
 const GALAXY = { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true };
@@ -70,6 +71,7 @@ async function start(phones) {
   const page = await app.firstWindow();
   const calls = async channel => (await readFile(file('calls.jsonl'), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(call => call.channel === channel);
   return { page, app, calls, shot: () => readFile(file('shot.png')), order: body => writeFile(file('order.json'), JSON.stringify(body)),
+    taken: () => expect.poll(() => existsSync(file('order.json'))).toBe(false),
     open: () => page.getByRole('button', { name: 'Espelhamento', exact: true }).click(),
     tile: name => page.getByRole('article', { name }),
     close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
@@ -249,6 +251,33 @@ test('Procurar de novo pede uma procura de verdade no Wi-Fi', async () => {
   } finally { await runner.close(); }
 });
 
+test('Procurar de novo mostra na hora o que já está aqui, sem esperar a procura terminar', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await expect(page.getByRole('button', { name: 'Espelhar Galaxy S23' })).toBeVisible();
+    await runner.order({ found: { searching: 4000, phones: [GALAXY, PIXEL] }, silent: true });
+    await runner.taken();
+    await page.getByRole('button', { name: 'Procurar de novo' }).click();
+    await expect(page.getByRole('button', { name: 'Espelhar Pixel 8' })).toBeVisible({ timeout: 1500 });
+    await expect(page.getByRole('button', { name: 'Procurando…' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Procurar de novo' })).toBeEnabled({ timeout: 8000 });
+  } finally { await runner.close(); }
+});
+
+test('o celular que sai da rede sem ninguém avisar vai para Salvos sozinho, em segundos', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await expect(page.getByRole('button', { name: 'Espelhar Galaxy S23' })).toBeVisible();
+    await runner.order({ found: { phones: [], saved: [{ id: 'galaxy', platform: 'android', name: 'Galaxy S23' }] }, silent: true });
+    await expect(page.getByRole('button', { name: 'Espelhar Galaxy S23' })).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByRole('region', { name: 'Salvos' })).toContainText('Galaxy S23');
+  } finally { await runner.close(); }
+});
+
 test('o celular fora de alcance fica em Salvos sem aviso, volta sozinho quando aparece, e Esquecer o tira', async () => {
   const runner = await start([GALAXY]);
   const { page } = runner;
@@ -262,7 +291,7 @@ test('o celular fora de alcance fica em Salvos sem aviso, volta sozinho quando a
     await expect(saved).toContainText('iPhone de Bia');
     // Leaving for a moment does not take it out of the list: it goes to the saved ones only after it stays away.
     await expect(ready).toBeVisible();
-    await expect(ready).toHaveCount(0, { timeout: 8000 });
+    await expect(ready).toHaveCount(0, { timeout: 3000 });
     await expect(saved.getByRole('listitem')).toHaveCount(2);
     await expect(page.locator('.mirror-add [data-missing]')).toHaveCount(0);
     await expect(saved.getByText('Ele volta para a lista sozinho.').first()).toBeHidden();

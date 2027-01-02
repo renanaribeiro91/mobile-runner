@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { isCreatedAvd } from '../../../domain/identity/virtual/android-models.mjs';
@@ -9,6 +10,7 @@ import { XCODE_PROBLEMS } from '../../../../toolchain/infrastructure/apple/xcode
 import { isCreatedSimulator } from '../../../domain/identity/virtual/simulator-models.mjs';
 import { adbPhones, reconnectWireless } from '../../android/adb/adb-address.mjs';
 import { findWireless } from '../../android/wireless/adb-wireless.mjs';
+import { ANSWER_MS } from '../../android/wireless/adb-wireless.constants.mjs';
 import { androidAdbTargets, cachedProfiles, profileCache } from '../../android/adb/adb-devices.mjs';
 import { avdImageSdk, compatibleAvd } from '../../android/emulator/avd.mjs';
 import { run } from '../../connection/command/device-command.mjs';
@@ -32,13 +34,13 @@ export function findTarget(targets, requested) {
   return running.length === 1 ? running[0] : undefined;
 }
 
-/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. With `look`, the search of the Wi-Fi ends before the answer. @param {string} platform @param {{ look?: boolean }} [how] */
+/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. With `look`, the Wi-Fi is searched before the answer. @param {string} platform @param {{ look?: boolean }} [how] */
 export async function connectedPhones(platform, { look = false } = {}) {
   if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
   const adb = await androidTool('adb').catch(() => null);
   if (!adb) return [];
   const looking = findWireless(adb, { again: look });
-  if (look) await looking;
+  if (look) await Promise.race([looking, delay(ANSWER_MS, undefined, { ref: false })]);
   return androidAdbTargets(await adbPhones(adb)).filter(device => device.physical);
 }
 

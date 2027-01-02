@@ -3,6 +3,7 @@ import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { parseAdbDevices } from './android.mjs';
 import { connectPhone } from '../wireless/adb-wireless.mjs';
+import { behindBridge } from '../wireless/wifi-way.mjs';
 import { SHARED_SERIAL } from './adb-address.constants.mjs';
 
 /**
@@ -20,6 +21,12 @@ export const wirelessSerial = (/** @type {string} */ serial) => /:\d+$|_adb-tls-
 
 /** The arguments that point adb at this device, by the way it can be reached now. @param {string} id */
 export const onDevice = id => ['-s', ways.get(id) ?? id];
+
+/** Where a phone that adb reaches by address answers on the Wi-Fi; none on the cable or when adb found it by name. @param {string} id @returns {import('../../connection/presence/wifi-presence.mjs').Place | undefined} */
+export function wifiPlace(id) {
+  const found = /^\[?([\d.a-f:]+)\]?:(\d+)$/i.exec(behindBridge(ways.get(id) ?? id));
+  return found ? { host: found[1], port: Number(found[2]) } : undefined;
+}
 
 /** @param {string} adb @param {string} serial @param {typeof run} exec */
 async function phoneOf(adb, serial, exec) {

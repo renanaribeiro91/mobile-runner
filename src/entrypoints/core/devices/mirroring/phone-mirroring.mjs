@@ -5,12 +5,14 @@ import { createPhoneMirror } from '../../../../contexts/devices/application/mirr
 import { airplaySteps } from '../../../../contexts/devices/domain/identity/iphone/airplay-steps.mjs';
 import { iphoneView } from '../../../../contexts/devices/domain/identity/iphone/iphone-view.mjs';
 import { computerProblem, mirroredPhones } from '../../../../contexts/devices/domain/mirroring/mirrored-phones.mjs';
-import { onDevice, reconnectWireless } from '../../../../contexts/devices/infrastructure/android/adb/adb-address.mjs';
+import { onDevice, reconnectWireless, wifiPlace } from '../../../../contexts/devices/infrastructure/android/adb/adb-address.mjs';
 import { wirelessStep } from '../../../../contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
 import { prepareServer } from '../../../../contexts/devices/infrastructure/android/server/phone-server.mjs';
 import { run } from '../../../../contexts/devices/infrastructure/connection/command/device-command.mjs';
+import { answersAt, createWifiPresence } from '../../../../contexts/devices/infrastructure/connection/presence/wifi-presence.mjs';
 import { connectedPhones } from '../../../../contexts/devices/infrastructure/inventory/list/device-targets.mjs';
 import { createSavedPhones } from '../../../../contexts/devices/infrastructure/inventory/saved/saved-phones.mjs';
+import { iphonePlace } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { createAirplayReceiver } from '../../../../contexts/devices/infrastructure/ios/airplay/receiver/airplay-receiver.mjs';
 import { cableHelper, captureCable, startCableScreen } from '../../../../contexts/devices/infrastructure/ios/cable/cable-screen.mjs';
 import { captureWifi } from '../../../../contexts/devices/infrastructure/ios/wifi/wifi-screen.mjs';
@@ -33,6 +35,7 @@ export function createPhoneMirroring(core) {
   /** One for the sessions and this page: an iPhone that chose this computer is shown in both. */
   const receiver = createAirplayReceiver();
   const expected = createExpectedIphones({ receiver, tell: chosen => core.window.emit('mirror.chosen', chosen) });
+  const goneFrom = createWifiPresence({ answers: place => answersAt(place, core.window.lanBridge.connect) });
   const phoneMirror = createPhoneMirror({
     list: async how => {
       // One platform whose tool fails never hides the phones of the other.
@@ -43,7 +46,10 @@ export function createPhoneMirroring(core) {
       // What shows each phone is made ready before the person asks.
       for (const { id, state } of android) if (state === 'ATTACHED') void prepareServer(id, async (args, timeoutMs) => run(await androidTool('adb'), [...onDevice(id), ...args], timeoutMs));
       for (const phone of ios) if (iphoneView(phone) === 'cable') void cableHelper().catch(() => {});
-      return mirroredPhones({ android, ios });
+      const wireless = [...android.map(phone => ({ ...phone, place: wifiPlace(phone.id) })), ...ios.map(phone => ({ ...phone, place: iphonePlace(phone.id) }))].filter(phone => phone.state === 'ATTACHED' && phone.connection === 'wifi');
+      const gone = await goneFrom(wireless);
+      const here = phones => phones.map(phone => gone.has(phone.id) ? { ...phone, state: 'OFFLINE' } : phone);
+      return mirroredPhones({ android: here(android), ios: here(ios) });
     },
     saved: createSavedPhones(dataDir),
     reach: async id => reconnectWireless(await androidTool('adb'), id),

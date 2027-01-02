@@ -1,7 +1,7 @@
 // @ts-check
 import net from 'node:net';
 import { hearPhones } from '../../src/contexts/devices/infrastructure/android/wireless/wireless-announcements.mjs';
-import { UNCLAIMED_MS } from './lan-relay.constants.mjs';
+import { ALIVE_MS, UNCLAIMED_MS } from './lan-relay.constants.mjs';
 
 /**
  * Main's half of the core's LAN bridge (src/contexts/device-route/infrastructure/lan/lan-bridge.mjs): connects to a device on the local network as this app, which is
@@ -25,6 +25,8 @@ export function handleLanConnect(message, { core, hear = hearPhones }) {
     remote.removeAllListeners('error');
     remote.on('error', () => {});
     remote.setNoDelay(true);
+    // A device that leaves the Wi-Fi says nothing, and who uses this only talks to loopback: asked here, its absence ends the connection in seconds.
+    remote.setKeepAlive(true, ALIVE_MS);
     remote.pause();
     const server = net.createServer(local => {
       clearTimeout(unclaimed);

@@ -2,6 +2,7 @@ import { RunnerError, requireCondition } from '../../../../../../shared/domain/e
 import { deviceId } from '../../../connection/command/device-command.constants.mjs';
 import { iosDeviceFailure } from '../../../connection/failures/device-failures.mjs';
 import { localHostnameOf, tunnelAddressOf } from '../../../connection/network/device-network.mjs';
+import { LOCKDOWN_PORT } from '../socket/ios-device-socket.constants.mjs';
 import { PHYSICAL_IOS_PREFIX, IPHONE_CONNECTION } from './physical-iphone.constants.mjs';
 import { devicectl } from './devicectl.mjs';
 
@@ -16,15 +17,20 @@ export const coreDeviceId = id => id.slice(PHYSICAL_IOS_PREFIX.length);
 /** Whether a paired iPhone can be reached now: CoreDevice names a transport (cable or Wi-Fi) only while the phone answers, and calls an idle tunnel `disconnected` and an unreachable phone `unavailable`. */
 export const iphoneReachable = (/** @type {any} */ device) => Boolean(device.connectionProperties?.transportType) && device.connectionProperties?.tunnelState !== 'unavailable';
 
+/** The name each paired iPhone has on the local network, as the last listing said. @type {Map<string, string>} */
+const names = new Map();
+/** Where an iPhone answers on the Wi-Fi. @param {string} id @returns {import('../../../connection/presence/wifi-presence.mjs').Place | undefined} */
+export const iphonePlace = id => { const host = names.get(id); return host ? { host, port: LOCKDOWN_PORT } : undefined; };
+
 /** The paired iPhones, `ATTACHED` while one can be reached (cable or Wi-Fi, even with the tunnel idle), `UNAVAILABLE` when devicectl calls it unreachable and `DISCONNECTED` when no transport is named. A listing that fails is "no iPhone" for the picker, but with `strict` (an iPhone was asked for) it is its own cause: the one devicectl printed, or that the listing failed. */
 export async function physicalIosTargets({ strict = false, ctl = devicectl } = {}) {
   const { devices = [] } = (await ctl(['list', 'devices']).catch(error => {
     if (!strict) return null;
     throw error instanceof RunnerError ? error : iosDeviceFailure(error, 'IOS_DEVICES_UNREADABLE');
   })) ?? {};
-  return devices.filter(device => isRealIphone(device) &&
-    device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier))
-    .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
+  const paired = devices.filter(device => isRealIphone(device) && device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier));
+  for (const device of paired) { const host = localHostnameOf(device); if (host) names.set(PHYSICAL_IOS_PREFIX + device.identifier, host); }
+  return paired.map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
       state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true, ios: iosOf(device), ...(device.deviceProperties.osVersionNumber ? { osVersion: device.deviceProperties.osVersionNumber } : {}) }));
 }
 

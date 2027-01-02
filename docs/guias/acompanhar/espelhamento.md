@@ -42,7 +42,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 ### Celulares salvos
 
-Um celular que você já espelhou e que não está ao alcance agora, porque está sem cabo, em outra rede, desligado ou em modo avião, fica em **Salvos**, com **Fora de alcance**. Não é um erro. Quando ele volta, sobe para a lista sozinho.
+Um celular que você já espelhou e que não está ao alcance agora, porque está sem cabo, em outra rede, desligado ou em modo avião, fica em **Salvos**, com **Fora de alcance**. Não é um erro. Quando ele volta, sobe para a lista sozinho. A troca leva alguns segundos.
 
 - Clique nele para ver como trazê-lo de volta.
 - **Esquecer** tira o celular dos salvos. Ele continua liberado para este computador e, se você o espelhar de novo, volta a ser salvo.

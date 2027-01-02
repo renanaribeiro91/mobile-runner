@@ -70,6 +70,9 @@ export async function overWifi(address, attempt, { network = openNetworkPort, ta
   return { result };
 }
 
+/** The phone's own address behind a bridge; any other address is already it. @param {string} at */
+export const behindBridge = at => [...bridges].find(([, bridge]) => bridge.at === at)?.[0] ?? at;
+
 /** Takes the bridges adb lost out of its list, so the phone is looked for again where it is now. @param {() => Promise<string>} list what `adb devices` says; not asked with no bridge open @param {(address: string) => Promise<unknown>} forget */
 export async function dropBrokenWays(list, forget) {
   if (!bridges.size) return;

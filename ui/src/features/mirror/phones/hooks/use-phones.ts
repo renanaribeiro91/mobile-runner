@@ -3,34 +3,42 @@ import { ask, invoke } from '../../../../shared/runner/model/runner';
 import { explain } from '../../../../shared/runner/model/runner-error';
 import { watchDevices } from '../../../../shared/devices/model/device-watch';
 import { hostIsMac } from '../../../../shared/platforms/model/platform-labels';
-import { SETTLE_MS } from '../constants/phone-tile.constants';
+import { FOLLOW_MS, SETTLE_MS } from '../constants/phone-tile.constants';
 import { stillLeaving } from '../model/still-leaving';
 import type { Found } from '../types/use-phones.types';
 
-/** The phones on cable or Wi-Fi, read again when one comes or goes while the screen is in front. */
+/** The phones on cable or Wi-Fi, read again when one comes or goes and from time to time while the screen is in front. */
 export function usePhones(active: boolean, setNotice: (text: string) => void) {
   const [found, setFound] = useState<Found | null>(null);
   const [looking, setLooking] = useState(false);
   const last = useRef<Found | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const failed = useRef(false);
   const read = useCallback(async (look = false, settled = look) => {
-    setLooking(true);
+    // What is here now shows at once; the search goes on behind it.
+    if (look) { setLooking(true); await read(false, true); }
     try {
       const { found: next, leaving } = stillLeaving(settled ? null : last.current, await ask<Found>('mirror.phones', look ? { look } : {}));
-      last.current = next; setFound(next); setNotice('');
+      last.current = next;
+      setFound(before => JSON.stringify(before) === JSON.stringify(next) ? before : next);
+      // The notice may be about something else: only the one of a reading that failed is taken back.
+      if (failed.current || look) { failed.current = false; setNotice(''); }
       if (leaving) settle.current ??= setTimeout(() => { settle.current = undefined; void read(false, true); }, SETTLE_MS);
       return next;
     }
-    catch (error) { setNotice(explain(error)); return null; }
-    finally { setLooking(false); }
+    catch (error) { if (!failed.current || look) setNotice(explain(error)); failed.current = true; return null; }
+    finally { if (look) setLooking(false); }
   }, [setNotice]);
   useEffect(() => {
     if (!active) return;
-    void read();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let open = true;
+    const follow = async () => { if (!document.hidden) await read(); if (open) timer = setTimeout(() => { void follow(); }, FOLLOW_MS); };
+    void follow();
     // Each platform has its own callback: the core watches only what some screen asks for.
     const changed = () => { void read(); };
     const stops = [watchDevices(changed, 'android'), ...(hostIsMac ? [watchDevices(() => changed(), 'ios')] : [])];
-    return () => { for (const stop of stops) stop(); clearTimeout(settle.current); settle.current = undefined; last.current = null; };
+    return () => { open = false; clearTimeout(timer); for (const stop of stops) stop(); clearTimeout(settle.current); settle.current = undefined; last.current = null; };
   }, [active, read]);
   const forget = useCallback(async (deviceId: string) => {
     try { await invoke('mirror.forget', { deviceId }); await read(); } catch (error) { setNotice(explain(error)); }
