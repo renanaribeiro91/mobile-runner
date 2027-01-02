@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.130 — 2027-01-02
+
+### Correções
+- Espelhamento: o celular que sai da rede vai para Salvos uma vez só, sem ficar piscando entre as duas listas.
+
 ## v0.1.129 — 2027-01-02
 
 ### Correções
